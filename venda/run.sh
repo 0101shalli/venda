@@ -120,7 +120,7 @@ print_status "Backend started (PID: $BACKEND_PID)"
 sleep 2
 
 # Start frontend
-print_info "Starting frontend dev server on http://localhost:5173..."
+print_info "Starting frontend dev server on http://localhost:3000..."
 cd "$FRONTEND_DIR"
 npm run dev &
 FRONTEND_PID=$!
@@ -132,7 +132,7 @@ echo -e "${GREEN}System is running!${NC}"
 echo -e "${GREEN}================================${NC}"
 echo ""
 echo -e "Backend API:  ${BLUE}http://localhost:8000${NC}"
-echo -e "Frontend:     ${BLUE}http://localhost:5173${NC}"
+echo -e "Frontend:     ${BLUE}http://localhost:3000${NC}"
 echo ""
 echo -e "${YELLOW}Press Ctrl+C to stop all services${NC}"
 echo ""

@@ -1,0 +1,609 @@
+VENDA - GENERAL STORE INVENTORY MANAGEMENT SYSTEM
+STEP-BY-STEP TUTORIAL
+Version 1.0
+Last updated: 11 November 2026
+
+This tutorial walks you through installing Venda, setting up a store, adding
+products, making sales, managing users, and using the main features.
+
+For architecture, API, and administration details, see:
+  docs/Venda_System_Documentation.txt
+
+
+===============================================================================
+PART 1 - INSTALL AND START VENDA
+===============================================================================
+
+Step 1. Open a terminal in the repository folder.
+
+Step 2. Run the setup script:
+
+  chmod +x setup.sh
+  ./setup.sh
+
+The script installs Python and Node dependencies and creates the data folder.
+
+If Python or Node.js is missing, install the required version and run the
+script again:
+  - Python 3.10 or newer
+  - Node.js 18 or newer
+
+Step 3. Start the application:
+
+  cd venda
+  ./run.sh
+
+Step 4. Open the frontend in your browser:
+
+  http://localhost:3000
+
+The backend API runs at:
+  http://localhost:8000
+
+Step 5. Stop the application by pressing Ctrl+C in the terminal.
+
+Optional: to set up and start in one command:
+
+  ./setup.sh --start
+
+Optional: to add sample products during setup:
+
+  ./setup.sh --seed
+
+
+===============================================================================
+PART 2 - FIRST LOGIN AND PASSWORD CHANGE
+===============================================================================
+
+Step 1. On the login screen, enter:
+
+  Username: admin
+  Password: admin123
+
+Step 2. Venda opens a forced password-change dialog on first login.
+
+Step 3. Enter a new password and confirm it.
+
+Step 4. Keep the new password safe. The main admin account cannot be disabled.
+
+Step 5. Create separate accounts for staff instead of sharing the admin login.
+
+
+===============================================================================
+PART 3 - CONFIGURE THE STORE
+===============================================================================
+
+Step 1. Open Settings from the left sidebar.
+
+Step 2. In the store profile section, enter:
+
+  - Store name
+  - Store logo
+  - Contact number 1
+  - Contact number 2
+  - Email address
+  - Website
+  - Physical location
+
+Step 3. Choose the currency. The default is XAF.
+
+Step 4. Save the changes.
+
+Step 5. Review the feature switches:
+
+  - Receipt printing
+  - Barcode scanner disabled
+  - Bargain feature
+  - System logs
+  - Refund feature
+  - Lending
+  - Cash tendering
+
+Enable only the features the store uses.
+
+Step 6. If using a receipt printer, set:
+
+  - Printer type: file, network, usb, serial, or dummy
+  - Printer device: device path, host:port, vid:pid, or port:baud
+
+Step 7. Test a sale and confirm the receipt is printed or saved correctly.
+
+
+===============================================================================
+PART 4 - ADD PRODUCTS TO INVENTORY
+===============================================================================
+
+Step 1. Open Inventory from the sidebar. This requires manager1 or admin.
+
+Step 2. Click the button to add a new product.
+
+Step 3. Enter the product details:
+
+  - Barcode (or generate one)
+  - Product name
+  - Description
+  - Category
+  - Cost price
+  - Selling price
+  - Profit percentage
+  - Current stock
+  - Minimum stock level
+  - Reorder point
+  - Supplier details
+  - Warehouse location
+
+Step 4. Optional: enable batch tracking and enter:
+
+  - Batch number
+  - Manufacturing date
+  - Expiry date
+
+Step 5. Optional: configure:
+
+  - Bargain enabled and minimum selling price
+  - Refundable
+  - Store credit discount and duration
+  - Bulk quantity and bulk price
+
+Step 6. Save the product.
+
+Step 7. Use the inventory search and filters to find products by category,
+stock status, state, or text.
+
+Step 8. Use stock adjustment to record restocks, damage, corrections, or
+returns. Each adjustment is recorded in inventory history.
+
+Step 9. Use the label/barcode tools to print product labels.
+
+Tip: load sample products with:
+
+  ./setup.sh --seed
+
+or:
+
+  cd venda/backend
+  source venv/bin/activate
+  python seed_products.py
+
+
+===============================================================================
+PART 5 - SET UP BARCODE SCANNING
+===============================================================================
+
+Venda supports two scanning methods.
+
+A. Hardware barcode scanner
+
+Step 1. Connect the scanner by USB or Bluetooth.
+
+Step 2. Configure the scanner in keyboard-wedge mode.
+
+Step 3. Make sure the scanner sends Enter after the barcode.
+
+Step 4. Open the Sales terminal and scan a product. The item should be added
+to the cart automatically.
+
+If scanning does not work, check Settings and make sure "barcode scanner
+disabled" is off. Test the scanner in a text field first.
+
+B. Camera or webcam scanner
+
+Step 1. Open the Sales terminal.
+
+Step 2. Start the camera scanner.
+
+Step 3. Allow camera permission in the browser.
+
+Step 4. Hold the barcode in front of the camera.
+
+Step 5. The product is added to the cart when recognized.
+
+Camera scanning requires a browser that supports camera access and a device
+with a camera. On Linux, camera permissions may also depend on the operating
+system privacy settings.
+
+
+===============================================================================
+PART 6 - MAKE A SALE
+===============================================================================
+
+Step 1. Open Sales from the sidebar.
+
+Step 2. Find a product by:
+
+  - Scanning the barcode
+  - Typing in the search box
+  - Selecting from search results
+
+Step 3. The product is added to the cart.
+
+Step 4. Adjust quantities as needed.
+
+Step 5. Remove unwanted items.
+
+Step 6. If bargaining is enabled, use the bargain flow to agree on a price
+within the allowed minimum.
+
+Step 7. If bulk pricing is configured, select the bulk option when applicable.
+
+Step 8. Choose the payment method:
+
+  - Cash
+  - Card
+  - Mobile money
+  - Other supported method
+
+Step 9. If cash tendering is enabled, enter the amount received and check the
+change calculation.
+
+Step 10. Complete the sale.
+
+Step 11. If receipt printing is enabled, check that the receipt is printed or
+saved to the configured printer destination.
+
+Step 12. The sale appears in Orders and Analytics.
+
+
+===============================================================================
+PART 7 - REVIEW ORDERS
+===============================================================================
+
+Step 1. Open Orders from the sidebar.
+
+Step 2. Find the order by date, invoice, customer, or search text.
+
+Step 3. Each order shows:
+
+  - Order/invoice identifier
+  - Timestamp
+  - Cashier
+  - Items
+  - SKU/barcode
+  - Category
+  - Unit price
+  - Quantity
+  - Line total
+
+Step 4. Use the keyboard navigation shortcuts to move through orders and items
+quickly.
+
+Step 5. Use the order details to verify a sale or investigate a discrepancy.
+
+
+===============================================================================
+PART 8 - PROCESS A REFUND OR STORE CREDIT
+===============================================================================
+
+Refunds require the refund feature to be enabled in Settings.
+
+Step 1. Open Sales or Orders and locate the original sale.
+
+Step 2. Start the refund flow.
+
+Step 3. Select the items and quantities to refund.
+
+Step 4. Confirm the refund.
+
+Step 5. The system records the refund and updates inventory according to the
+refund rules.
+
+For store credit:
+
+Step 1. Create a store credit during a sale or refund when the product and
+settings allow it.
+
+Step 2. Give the customer the credit code.
+
+Step 3. To redeem, open the store credit lookup.
+
+Step 4. Enter the credit code or scan it.
+
+Step 5. Confirm the claim.
+
+Step 6. Store credits can also be cancelled when necessary.
+
+
+===============================================================================
+PART 9 - USE ANALYTICS
+===============================================================================
+
+Step 1. Open Analytics from the sidebar. This requires manager1, manager2, or
+admin.
+
+Step 2. Choose the time period:
+
+  - Daily
+  - Monthly
+  - Yearly
+  - Historical
+
+Step 3. Review:
+
+  - Sales trend line chart
+  - Items sold bar chart
+  - Daily peak hours
+  - Seasonal sales
+  - Weekly inventory chart
+
+Step 4. Use the insights to plan stock, staffing, and promotions.
+
+Step 5. Export reports when needed from the available export controls.
+
+
+===============================================================================
+PART 10 - MANAGE USERS
+===============================================================================
+
+Only admin and manager1 can manage users.
+
+Step 1. Open Users from the sidebar.
+
+Step 2. Review the user tiles. Each tile shows a profile image or the first
+letter of the username.
+
+Step 3. Click a user to edit profile information or reset the password.
+
+Step 4. To add a user, choose the create option and enter:
+
+  - Username
+  - Password
+  - Role
+  - Optional profile details
+
+Step 5. Role limits:
+
+  - Only one manager1 account is allowed.
+  - A maximum of two admin accounts is allowed.
+  - The main admin account cannot be disabled.
+
+Step 6. To disable an account, use the enable/disable control. Disabled users
+cannot log in.
+
+Step 7. Ask each user to change their password after the first login.
+
+Recommended roles:
+
+  - admin: owner or system administrator
+  - manager1: senior manager with inventory and user access
+  - manager2: operations manager with analytics and lending access
+  - cashier: sales and order terminal operator
+
+
+===============================================================================
+PART 11 - SET UP AND USE LENDING
+===============================================================================
+
+Step 1. Enable lending in Settings.
+
+Step 2. Open Lending from the sidebar.
+
+Step 3. Create a lending account for the customer. Enter:
+
+  - Full name
+  - Sex
+  - Date of birth
+  - Place of birth
+  - Address
+  - Contact
+  - Email
+  - Government ID type and number
+  - ID front and back images
+  - Maximum lending amount
+
+Step 4. Save the account.
+
+Step 5. Create a borrow card for the customer.
+
+Step 6. Choose the borrow type and enter:
+
+  - Items or amount
+  - Downpayment percentage or amount
+  - Duration type and value
+  - Installment interval and amount
+  - Payment schedule
+
+Step 7. Save the borrow card.
+
+Step 8. Record payments as the customer pays.
+
+Step 9. Review:
+
+  - Amount paid
+  - Remaining balance
+  - Next installment date
+  - Late fees
+  - Card status
+
+Step 10. Use the lending dashboard to monitor active, paid, and overdue cards.
+
+Step 11. Extend or cancel a card when the store policy allows it.
+
+
+===============================================================================
+PART 12 - CONFIGURE MOBILE MONEY PAYMENTS
+===============================================================================
+
+Only an admin can configure payment gateways.
+
+Step 1. Open Settings and find the mobile payment configuration section.
+
+Step 2. Choose a provider:
+
+  - Fapshi
+  - Moala
+  - MTN MoMo Direct
+  - Bank Transfer
+
+Step 3. Select the environment:
+
+  - sandbox for testing
+  - live for real payments
+
+Step 4. Enter the provider credentials:
+
+  - API user
+  - API key
+  - Webhook secret
+  - Master phone number
+  - Bank name and account number for bank transfer
+  - Optional custom base URL
+
+Step 5. Save the gateway.
+
+Step 6. Enable the gateway. Only one gateway can be active at a time.
+
+Step 7. Copy the displayed webhook endpoint into the provider dashboard if the
+provider requires webhook configuration.
+
+Step 8. Open the Sales terminal and choose mobile money.
+
+Step 9. Enter the customer phone number.
+
+Step 10. The system detects MTN or Orange where possible.
+
+Step 11. If the provider supports QR payment links, display the QR code for
+the customer to scan.
+
+Step 12. Otherwise, follow the phone-number payment flow and confirm the
+payment when the provider reports success.
+
+Important:
+
+- Moala does not currently provide an automatic payment-link QR endpoint.
+  Use the phone-number flow for Moala.
+- Keep the data directory encryption key safe. Without it, saved payment
+  credentials cannot be decrypted.
+- Test with sandbox credentials before enabling live payments.
+
+
+===============================================================================
+PART 13 - BACK UP AND RESTORE
+===============================================================================
+
+Back up:
+
+Step 1. Stop Venda.
+
+Step 2. Copy the database and encryption key from the data directory:
+
+  Linux/macOS:
+    ~/.config/GeneralStoreIMS/store_data.db
+    ~/.config/GeneralStoreIMS/encryption.key
+
+  Windows:
+    %APPDATA%\GeneralStoreIMS\store_data.db
+    %APPDATA%\GeneralStoreIMS\encryption.key
+
+Step 3. Store the copies in a safe, access-controlled location.
+
+Restore:
+
+Step 1. Stop Venda.
+
+Step 2. Replace store_data.db and encryption.key with the backup copies.
+
+Step 3. Start Venda and verify products, sales, users, and payment settings.
+
+You can also use Settings > database tools to export or import the database,
+and to export products or sales data. Create a backup before using reset
+actions because they are destructive.
+
+
+===============================================================================
+PART 14 - BUILD A DESKTOP VERSION
+===============================================================================
+
+Linux:
+
+Step 1. Open a terminal in venda/.
+
+Step 2. Activate the backend environment:
+
+  source backend/venv/bin/activate
+
+Step 3. Build:
+
+  python build.py
+
+Step 4. Find the outputs in dist/:
+
+  Venda
+  venda.sh
+  venda-linux-x86_64.tar.gz
+
+Step 5. Run:
+
+  ./dist/venda.sh
+
+To share, distribute the tar.gz archive. The recipient extracts it and runs
+./venda.sh.
+
+Windows:
+
+Step 1. Build on a Windows computer. PyInstaller cannot cross-compile.
+
+Step 2. Open Command Prompt in venda/.
+
+Step 3. Activate the environment:
+
+  backend\venv\Scripts\activate
+
+Step 4. Build:
+
+  python build.py
+
+Step 5. Find the outputs in dist\:
+
+  Venda.exe
+  Venda.bat
+  venda-windows-x86_64.zip
+
+Step 6. Run Venda.exe or Venda.bat.
+
+To get a Windows build from Linux, use the GitHub Actions workflow in
+.github/workflows/build-desktop.yml.
+
+
+===============================================================================
+PART 15 - QUICK TROUBLESHOOTING
+===============================================================================
+
+Cannot start setup
+  Check Python 3.10+ and Node.js 18+. Run ./setup.sh --help for options.
+
+Frontend does not open
+  Use http://localhost:3000, not port 5173. Check that run.sh is still running.
+
+API errors
+  Confirm the backend is on http://localhost:8000. Open /docs to test the API.
+
+Barcode scanner does not work
+  Check scanner keyboard-wedge mode, Enter suffix, browser focus, and the
+  barcode scanner disabled setting.
+
+Camera does not work
+  Allow camera permission, close other camera apps, and use localhost or HTTPS.
+
+Printer does not print
+  Check printer type/device, cable or network connection, and device
+  permissions.
+
+Desktop window does not open on Linux
+  Install GTK/WebKit packages or set BROWSER=true to use the browser.
+
+Payment fails
+  Check the active gateway, environment, credentials, internet connection, and
+  provider dashboard. For Moala QR, use the phone-number flow.
+
+Database is locked
+  Close duplicate backend processes and retry.
+
+Forgot admin password
+  Use create_admin.py or restore a backup. Keep a recovery plan for the main
+  admin account.
+
+For more details, see docs/Venda_System_Documentation.txt.
+
+===============================================================================
+END OF TUTORIAL
+===============================================================================

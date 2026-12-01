@@ -30,11 +30,11 @@ cd venda/backend && python seed_products.py
 cd venda/backend && python create_admin.py <username> <password>
 ```
 
-There are no test suites, linter configs, or CI pipelines in this repo.
+There are no test suites or linter configs. `.github/workflows/build-desktop.yml` builds Linux and Windows desktop artifacts.
 
 ## Port / CORS Gotcha
 
-`vite.config.ts` overrides the Vite dev server to **port 3000** (not the Vite default 5173). The `run.sh` banner misleadingly prints `localhost:5173` but the server actually binds to 3000. The FastAPI CORS allowlist in `app.py:31` includes ports 3000 and 8000, which matches.
+`vite.config.ts` overrides the Vite dev server to **port 3000** (not the Vite default 5173). `run.sh` prints the correct URL. The FastAPI CORS allowlist in `app.py:31` includes ports 3000 and 8000, which matches.
 
 ## Database
 

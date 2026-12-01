@@ -1,0 +1,975 @@
+VENDA - GENERAL STORE INVENTORY MANAGEMENT SYSTEM
+SYSTEM DOCUMENTATION
+Version 1.0
+Last updated: 11 November 2026
+
+===============================================================================
+CONTENTS
+===============================================================================
+
+1. Overview
+2. System Requirements
+3. Architecture
+4. Project Structure
+5. Installation and Setup
+6. Running Venda
+7. First Login
+8. User Roles and Permissions
+9. Functional Modules
+10. Settings Reference
+11. Data Models
+12. API Overview
+13. Security Notes
+14. Backup and Restore
+15. Desktop Builds and Distribution
+16. Troubleshooting
+17. Known Limitations
+18. Maintenance Notes
+
+
+===============================================================================
+1. OVERVIEW
+===============================================================================
+
+Venda is a local-first retail store management system for general stores. It
+combines a point-of-sale terminal, inventory management, sales analytics,
+customer lending, store credit, user management, receipt printing, barcode
+scanning, and mobile money payment support in one application.
+
+The system is made of:
+
+- A React + TypeScript frontend.
+- A FastAPI + SQLModel backend.
+- A local SQLite database.
+- Optional desktop packaging built with PyInstaller.
+
+Venda is designed to run on a single computer in the store. It can run as a
+development web application (Vite on port 3000 and FastAPI on port 8000) or as
+a packaged desktop application where FastAPI serves the built frontend and
+opens a desktop window or the default browser.
+
+The interface supports English and French, light and dark themes, and a
+configurable currency. The default currency is XAF.
+
+
+===============================================================================
+2. SYSTEM REQUIREMENTS
+===============================================================================
+
+Development and source setup:
+
+- Linux, macOS, or WSL on Windows.
+- Python 3.10 or newer. The repository targets Python 3.10.5.
+- Node.js 18 or newer, including npm.
+- Git (to pull the repository).
+- A modern browser (Chrome, Edge, Firefox, or Safari).
+
+Optional for desktop builds:
+
+- PyInstaller 6 or newer. The build script installs it automatically.
+- Linux desktop window support: GTK 3 and WebKit2GTK. If these are missing,
+  Venda falls back to opening the app in the default browser.
+- Windows desktop builds must be created on Windows or through the GitHub
+  Actions workflow. PyInstaller does not cross-compile.
+
+Optional hardware:
+
+- USB, serial, network, or file-based ESC/POS receipt printer.
+- USB barcode scanner (keyboard-wedge mode) or camera/webcam for scanning.
+- A supported mobile money provider account if mobile payments are used.
+
+
+===============================================================================
+3. ARCHITECTURE
+===============================================================================
+
+3.1 Frontend
+
+- Location: venda/frontend/
+- Stack: React 18, TypeScript, Vite 5, Tailwind CSS, React Router.
+- Development server: http://localhost:3000
+- The Vite config proxies /api requests to http://127.0.0.1:8000.
+- Production build output: venda/frontend/dist/
+- Main routes: /sales, /orders, /inventory, /analytics, /users, /settings,
+  /lending.
+- Login state is stored in browser localStorage under the key store_im_auth.
+- The interface uses role-based route permissions and a first-login password
+  change modal.
+
+3.2 Backend
+
+- Location: venda/backend/
+- Stack: FastAPI, SQLModel, SQLAlchemy, SQLite, Passlib/bcrypt.
+- Development API server: http://localhost:8000
+- API documentation: http://localhost:8000/docs
+- All API routes are defined in venda/backend/app.py.
+- The backend serves the built frontend from frontend/dist when the frontend
+  build exists.
+- Payment provider adapters are in venda/backend/payments.py.
+- Receipt printing helpers are in venda/backend/utils.py.
+
+3.3 Database
+
+- Engine: SQLite.
+- Default location on Linux/macOS:
+  ~/.config/GeneralStoreIMS/store_data.db
+- Default location on Windows:
+  %APPDATA%\GeneralStoreIMS\store_data.db
+- Override the data directory with the STORE_DB_PATH environment variable.
+  STORE_DB_PATH is treated as a directory; the database file is always named
+  store_data.db inside it.
+- Tables are created automatically on backend startup.
+- Schema changes are applied by manual PRAGMA table_info and ALTER TABLE
+  statements in app.py. There is no migration framework.
+
+3.4 Desktop packaging
+
+- Build script: venda/build.py
+- PyInstaller spec: venda/app.spec
+- The spec bundles the frontend build and required Python modules.
+- On Linux, the app uses pywebview when GTK/WebKit is available; otherwise it
+  opens the default browser.
+- On Windows, the packaged executable opens a desktop window or the browser.
+- Build output: venda/dist/
+
+
+===============================================================================
+4. PROJECT STRUCTURE
+===============================================================================
+
+Repository root:
+
+  setup.sh                    Local setup script
+  docs/                       System documentation and tutorial
+  venda/                      Application root
+  venda/run.sh                Development launcher for backend + frontend
+  venda/build.py              Desktop build and packaging script
+  venda/app.spec              PyInstaller specification
+  venda/backend/              FastAPI backend
+  venda/backend/app.py        API routes, startup, database migration helpers
+  venda/backend/models.py     SQLModel database models
+  venda/backend/database.py   Database engine and session management
+  venda/backend/payments.py   Mobile money provider adapters and encryption
+  venda/backend/utils.py      Receipt printing and report helpers
+  venda/backend/seed_products.py  Sample product loader
+  venda/backend/create_admin.py   Admin creation utility
+  venda/frontend/             React frontend
+  venda/frontend/src/         Frontend source code
+  venda/frontend/src/pages/   Main screens
+  venda/frontend/src/components/  Reusable UI components
+  venda/frontend/src/context/ Theme, language, and currency providers
+  venda/frontend/src/i18n/    English/French translations
+  venda/frontend/dist/        Built frontend (generated)
+  venda/dist/                 Desktop executables and packages (generated)
+  .github/workflows/          Desktop build CI workflow
+
+
+===============================================================================
+5. INSTALLATION AND SETUP
+===============================================================================
+
+5.1 Automated setup (recommended)
+
+From the repository root:
+
+  chmod +x setup.sh
+  ./setup.sh
+
+The setup script:
+
+- Detects Python 3.10+ and Node.js 18+.
+- Creates venda/backend/venv if needed.
+- Installs backend dependencies from venda/backend/requirements.txt.
+- Installs frontend dependencies with npm ci or npm install.
+- Creates the local data directory.
+- Makes run.sh executable.
+- Prints the start command, URLs, default login, and documentation paths.
+
+Setup options:
+
+  ./setup.sh --start
+      Set up, then start Venda with run.sh.
+
+  ./setup.sh --seed
+      Load sample products into the database after setup.
+
+  ./setup.sh --build
+      Build the desktop package after setup.
+
+  ./setup.sh --skip-backend
+      Do not create or update the Python virtual environment.
+
+  ./setup.sh --skip-frontend
+      Do not install or update frontend Node dependencies.
+
+  ./setup.sh --python /path/to/python3.10
+      Use a specific Python 3.10+ interpreter.
+
+  ./setup.sh --help
+      Show all options.
+
+Examples:
+
+  ./setup.sh
+  ./setup.sh --seed --start
+  ./setup.sh --build
+  ./setup.sh --python python3.10
+
+5.2 Manual setup
+
+Backend:
+
+  cd venda/backend
+  python3.10 -m venv venv
+  source venv/bin/activate
+  python -m pip install --upgrade pip setuptools wheel
+  pip install -r requirements.txt
+
+Frontend:
+
+  cd venda/frontend
+  npm ci
+  # or: npm install
+
+Data directory:
+
+  mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/GeneralStoreIMS"
+
+5.3 Environment variables
+
+  STORE_DB_PATH
+      Directory for the SQLite database and encryption key. Defaults to the
+      platform configuration directory.
+
+  STORE_ENCRYPTION_KEY
+      Optional master secret for encrypting payment gateway credentials. If
+      omitted, Venda generates a local key file named encryption.key in the
+      data directory.
+
+  STORE_API_PORT
+      Port used by the packaged desktop backend. Default: 8000.
+
+  BROWSER
+      If set to true, the desktop entry point opens the browser instead of a
+      native desktop window.
+
+  XDG_CONFIG_HOME
+      Standard Linux configuration directory override.
+
+5.4 Windows source setup
+
+The setup.sh script is intended for Linux, macOS, and WSL. For native Windows
+source setup, use PowerShell or Command Prompt:
+
+  cd venda\backend
+  py -3.10 -m venv venv
+  venv\Scripts\activate
+  python -m pip install --upgrade pip setuptools wheel
+  pip install -r requirements.txt
+
+  cd ..\frontend
+  npm ci
+  npm run build
+
+Then run the backend and frontend manually, or use the desktop build script.
+
+
+===============================================================================
+6. RUNNING VENDA
+===============================================================================
+
+6.1 Development mode
+
+From the application directory:
+
+  cd venda
+  ./run.sh
+
+This starts:
+
+- Backend: http://localhost:8000
+- Frontend: http://localhost:3000
+
+Important: the frontend runs on port 3000, not the Vite default 5173.
+
+To stop the services, press Ctrl+C in the terminal.
+
+6.2 Backend only
+
+  cd venda/backend
+  source venv/bin/activate
+  python -m uvicorn app:app --reload --host 127.0.0.1 --port 8000
+
+6.3 Frontend only
+
+  cd venda/frontend
+  npm run dev
+
+6.4 Production-style local run
+
+Build the frontend:
+
+  cd venda/frontend
+  npm run build
+
+Then start the backend:
+
+  cd venda/backend
+  source venv/bin/activate
+  python -m uvicorn app:app --host 127.0.0.1 --port 8000
+
+Open http://localhost:8000. FastAPI serves the built frontend and the API from
+the same port.
+
+6.5 Desktop build
+
+  cd venda
+  source backend/venv/bin/activate
+  python build.py
+
+Linux outputs:
+
+  dist/Venda
+  dist/venda.sh
+  dist/venda-linux-{arch}.tar.gz
+
+Windows outputs:
+
+  dist/Venda.exe
+  dist/Venda.bat
+  dist/venda-windows-{arch}.zip
+
+Run on Linux:
+
+  ./dist/venda.sh
+
+Run on Windows:
+
+  dist\Venda.exe
+  or
+  dist\Venda.bat
+
+
+===============================================================================
+7. FIRST LOGIN
+===============================================================================
+
+On first backend startup, Venda creates a default administrator account:
+
+  Username: admin
+  Password: admin123
+  Role: admin
+
+The account is marked for first-login password change. After signing in, the
+frontend displays a forced password-change dialog. Change the password before
+using the system.
+
+Security recommendation: change the default password immediately and create
+separate accounts for each staff member. Do not share the admin account.
+
+
+===============================================================================
+8. USER ROLES AND PERMISSIONS
+===============================================================================
+
+Venda supports four roles:
+
+  cashier
+  manager1
+  manager2
+  admin
+
+Frontend route access:
+
+  Role       Sales  Orders  Inventory  Analytics  Users  Settings  Lending
+  cashier    yes    yes     no         no         no     yes       no
+  manager1   yes    yes     yes        yes        yes    yes       yes
+  manager2   yes    yes     no         yes        no     yes       yes
+  admin      yes    yes     yes        yes        yes    yes       yes
+
+Notes:
+
+- The Lending menu is visible only when the lending_enabled setting is true.
+- manager1 and admin can manage inventory and users.
+- manager2 can view analytics and lending but cannot manage inventory or users.
+- Only one manager1 account is allowed.
+- A maximum of two administrator accounts is allowed.
+- The main admin account cannot be disabled.
+- The backend validates roles on user creation and role changes.
+
+Recommended use:
+
+- admin: store owner or system administrator.
+- manager1: senior manager responsible for inventory and staff.
+- manager2: operations manager focused on sales and analytics.
+- cashier: point-of-sale operator.
+
+
+===============================================================================
+9. FUNCTIONAL MODULES
+===============================================================================
+
+9.1 Sales Terminal (/sales)
+
+- Search products by name, barcode, category, or SKU.
+- Add products to the cart manually or by scanning.
+- Hardware barcode scanner support using keyboard-wedge input.
+- Camera/webcam barcode scanning using html5-qrcode.
+- Adjust quantities and remove items.
+- Bargain pricing when enabled for a product and in settings.
+- Bulk pricing when configured for a product.
+- Cash, card, mobile money, and other payment methods.
+- Cash tendering/change calculation when enabled.
+- Receipt generation and optional ESC/POS printing.
+- Refund processing when the refund feature is enabled.
+- Store credit creation and redemption.
+- Customer/order metadata where applicable.
+
+9.2 Orders (/orders)
+
+- Displays sales grouped by order/sale.
+- Shows item SKU/barcode, category, unit price, quantity, and line total.
+- Shows order timestamp and cashier information.
+- Supports searching and reviewing past transactions.
+- Supports keyboard navigation for faster review.
+
+9.3 Inventory (/inventory)
+
+- Create, edit, and delete products.
+- Barcode generation and uniqueness checks.
+- Product categories, cost price, selling price, profit percentage.
+- Stock levels, minimum stock level, reorder point.
+- Supplier name, email, phone, and warehouse location.
+- Batch tracking with manufacturing and expiry dates.
+- Expiry warnings and expired/soon-expired states.
+- Stock adjustments with inventory transaction history.
+- Product sales history.
+- Bulk profit updates and per-product profit updates.
+- Barcode label generation and printing.
+- Import/export of products.
+
+9.4 Analytics (/analytics)
+
+- Sales totals and trends.
+- Line chart for sales changes over time.
+- Bar chart for items sold against time.
+- Daily peak-hour analysis.
+- Seasonal sales analysis.
+- Weekly inventory visualization.
+- Detailed analytics endpoint for richer dashboards.
+- Period selection such as daily, monthly, yearly, and historical.
+
+9.5 Lending (/lending)
+
+- Lending accounts for customers.
+- Customer identity details, contact information, address, and ID images.
+- Maximum lending amount per customer.
+- Borrow cards for sales credit or cash loans.
+- Downpayment support.
+- Installment schedules with duration and interval.
+- Payment recording and remaining balance tracking.
+- Late fee calculation.
+- Card status updates, cancellation, and extension.
+- Conversion of a borrow card into a sale when applicable.
+- Lending statistics dashboard.
+- The entire module is hidden unless lending_enabled is true.
+
+9.6 Users (/users)
+
+- Admin and manager1 can create and manage users.
+- User tiles show profile image or the first letter of the username.
+- Edit user profile information.
+- Change roles.
+- Reset passwords.
+- Enable or disable accounts.
+- Role limits: one manager1, maximum two admins.
+- The main admin account cannot be disabled.
+
+9.7 Settings (/settings)
+
+- Personal profile: full name, email, bio, profile image, social links.
+- Store profile: store name, logo, contact numbers, email, website, location.
+- Currency selection. Default XAF.
+- Receipt printing toggle.
+- Printer type and device configuration.
+- Barcode scanner disable toggle.
+- Bargain feature toggle.
+- System logs toggle.
+- Refund feature toggle.
+- Lending feature toggle.
+- Cash tendering toggle.
+- Default profit percentage and bulk profit updates.
+- Database export/import, reset database, reset products, reset sales.
+- Product and sales import/export.
+- Mobile payment gateway configuration.
+- Theme and language preferences.
+
+9.8 Mobile payments
+
+Supported providers:
+
+- Fapshi
+- Moala
+- MTN MoMo Direct
+- Bank Transfer (manual)
+
+Features:
+
+- Admin-only gateway configuration.
+- Sandbox and live environments.
+- API user, API key, webhook secret, master phone number, bank details, and
+  optional base URL.
+- API keys and webhook secrets are encrypted with AES-256-GCM before storage.
+- Only one gateway can be active at a time.
+- Checkout shows the active provider.
+- Mobile money initiation, status checks, confirmation, retry, and webhooks.
+- QR payment flow for providers that support payment links, such as Fapshi.
+- Automatic operator detection for MTN and Orange numbers.
+- Moala does not expose an automatic payment-link QR endpoint; the UI reports
+  that QR is unavailable and keeps the phone-number payment flow.
+
+Operator prefixes used by the system:
+
+- MTN: 67, 650-654, 680-689
+- Orange: 69, 655-659, 690-699
+
+
+===============================================================================
+10. SETTINGS REFERENCE
+===============================================================================
+
+Key system settings stored in the database:
+
+  currency                    Currency code, default XAF
+  default_profit_percentage   Default profit percentage for new products
+  receipt_printing            "true" or "false"
+  card_button_disabled        "true" or "false"
+  store_name                  Store display name
+  store_logo                  Store logo as a data URL
+  store_contact1              Primary contact number
+  store_contact2              Secondary contact number
+  store_email                 Store email address
+  store_website               Store website
+  store_location              Store physical location
+  barcode_scanner_disabled    "true" or "false"
+  printer_type                file, network, usb, serial, or dummy
+  printer_device              Device path, host:port, vid:pid, or port:baud
+  bargain_enabled             "true" or "false"
+  system_logs_enabled         "true" or "false"
+  refund_feature_enabled      "true" or "false"
+  lending_enabled             "true" or "false"
+  cash_tendering_enabled      "true" or "false"
+
+
+===============================================================================
+11. DATA MODELS
+===============================================================================
+
+The main SQLModel tables are:
+
+  User
+      Account credentials, role, first-login flag, disabled flag, profile
+      information, and social links.
+
+  Product
+      Barcode, name, description, category, prices, profit, stock, supplier,
+      batch tracking, expiry state, bargain settings, refund/credit settings,
+      and bulk pricing.
+
+  Batch
+      Batch number, product reference, manufacturing date, expiry date, and
+      supplier reference.
+
+  InventoryTransaction
+      Product, quantity changed, transaction type (restock, sale, damage,
+      adjustment, refund), user, and timestamp.
+
+  Sale
+      Invoice number, total amount, payment method, cashier, and timestamp.
+
+  SaleItem
+      Sale reference, product, quantity, unit price, and bulk details.
+
+  SystemSetting
+      Key/value store for application settings.
+
+  UserSession
+      Login and logout timestamps and session duration.
+
+  ActivityLog
+      User, action, details, entity type/id, and timestamp.
+
+  StoreCredit
+      Credit code, product details, quantity, amount, client details, expiry,
+      status, claim information, and creator.
+
+  LendingAccount
+      Customer identity, contact, address, ID details, ID images, maximum
+      lending amount, and timestamps.
+
+  BorrowCard
+      Card code, account, borrow type, status, total amount, downpayment,
+      amount paid, late fee, duration, installments, payment schedule, and
+      dates.
+
+  BorrowCardItem
+      Borrow card reference, product, quantity, unit price, and subtotal.
+
+  PaymentGateway
+      Provider name, active flag, environment, encrypted credentials,
+      receiving phone/bank details, base URL, and timestamps.
+
+  PaymentTransaction
+      Payment reference, provider transaction ID, gateway, amount, currency,
+      phone number, operator, status, sale reference, and timestamps.
+
+
+===============================================================================
+12. API OVERVIEW
+===============================================================================
+
+API documentation is available at http://localhost:8000/docs when the backend
+is running.
+
+Main route groups:
+
+  Authentication and sessions
+      POST /api/login
+      POST /api/logout
+      POST /api/change-password
+      GET  /api/sessions
+      GET  /api/sessions/user/{user_id}
+      GET  /api/profile
+      PUT  /api/profile
+
+  Analytics
+      GET /api/analytics
+      GET /api/analytics/detailed
+
+  Settings
+      GET /api/settings
+      PUT /api/settings
+      GET /api/settings/profit-default
+      PUT /api/settings/profit-default
+
+  Payment gateways
+      GET    /api/payment-gateways/providers
+      GET    /api/payment-gateways
+      GET    /api/payment-gateways/active
+      POST   /api/payment-gateways
+      PUT    /api/payment-gateways/{gateway_id}
+      POST   /api/payment-gateways/{gateway_id}/toggle
+      DELETE /api/payment-gateways/{gateway_id}
+
+  Mobile money
+      POST /api/payments/momo/initiate
+      POST /api/payments/momo/qr
+      POST /api/payments/momo/confirm
+      POST /api/payments/momo/{payment_id}/retry
+      GET  /api/payments/momo/{payment_id}
+      POST /api/payments/webhook/{gateway_name}
+
+  Users
+      GET    /api/users
+      POST   /api/users
+      PUT    /api/users/{user_id}
+      DELETE /api/users/{user_id}
+      POST   /api/users/{user_id}/reset-password
+      GET    /api/users/has-manager1
+
+  Sales and refunds
+      GET  /api/sales
+      POST /api/sales
+      POST /api/refunds
+
+  Store credits
+      GET  /api/credits
+      GET  /api/credits/lookup
+      POST /api/credits/{credit_id}/claim
+      POST /api/credits/{credit_id}/cancel
+
+  Activity logs
+      GET /api/activity-logs
+      GET /api/activity-logs/export
+      GET /api/activity-logs/user/{user_id}
+      GET /api/activity-logs/user/{user_id}/pdf
+
+  Products
+      GET /api/products/lookup
+      GET /api/products/search
+      GET /api/products/search-profit
+      GET /api/bargain/products/{product_id}
+      PUT /api/products/{product_id}/profit
+      PUT /api/products/bulk-profit
+
+  Inventory
+      GET    /api/inventory
+      GET    /api/inventory/stats
+      GET    /api/inventory/{product_id}/sales
+      POST   /api/inventory
+      PUT    /api/inventory/{product_id}
+      DELETE /api/inventory/{product_id}
+      POST   /api/inventory/{product_id}/stock
+      GET    /api/inventory/generate-batch-number
+
+  Administration and backups
+      GET  /api/admin/export-db
+      POST /api/admin/import-db
+      GET  /api/admin/backup-db
+      POST /api/admin/backup-db
+      POST /api/admin/reset-db
+      POST /api/admin/reset-products
+      POST /api/admin/reset-sales
+      GET  /api/admin/export-products
+      GET  /api/admin/export-sales
+      POST /api/admin/import-products
+      POST /api/admin/import-sales
+
+  Lending
+      GET    /api/lending/stats
+      GET    /api/lending/accounts/search
+      POST   /api/lending/accounts
+      GET    /api/lending/accounts/{account_id}
+      PUT    /api/lending/accounts/{account_id}
+      DELETE /api/lending/accounts/{account_id}
+      POST   /api/lending/cards
+      GET    /api/lending/cards/{card_id}
+      PUT    /api/lending/cards/{card_id}/status
+      PUT    /api/lending/cards/{card_id}/payment
+      PUT    /api/lending/cards/{card_id}/extend
+      GET    /api/lending/cards/{card_id}/items
+
+
+===============================================================================
+13. SECURITY NOTES
+===============================================================================
+
+Venda is intended for a trusted local computer on a private store network.
+
+- Passwords are hashed with bcrypt through Passlib.
+- Login state is kept in browser localStorage. There is no JWT, token expiry,
+  or server-side session cookie.
+- The frontend enforces route permissions. Some sensitive backend endpoints
+  also check for an admin actor through the X-Username header, but the system
+  is not designed as a hardened multi-tenant web service.
+- CORS is limited to localhost ports 3000 and 8000.
+- Payment gateway API keys and webhook secrets are encrypted at rest with
+  AES-256-GCM.
+- The encryption key is stored in the data directory as encryption.key unless
+  STORE_ENCRYPTION_KEY is set.
+- If encryption.key is lost, previously stored payment credentials cannot be
+  decrypted. Back up the key with the database.
+- The default admin password must be changed immediately.
+- Do not expose the backend directly to the public internet without adding
+  proper authentication, HTTPS, authorization, and a reverse proxy.
+
+Recommended local hardening:
+
+- Use a dedicated operating-system account for the store terminal.
+- Restrict physical and network access to the machine.
+- Keep the database and encryption key backed up.
+- Disable or remove unused user accounts.
+- Review activity logs regularly.
+
+
+===============================================================================
+14. BACKUP AND RESTORE
+===============================================================================
+
+The database is a single SQLite file:
+
+  <data directory>/store_data.db
+
+The payment credential encryption key is:
+
+  <data directory>/encryption.key
+
+Manual backup:
+
+  1. Stop Venda.
+  2. Copy store_data.db and encryption.key to a safe location.
+  3. Keep the backup encrypted and access-controlled.
+
+Restore:
+
+  1. Stop Venda.
+  2. Replace store_data.db and encryption.key with the backup copies.
+  3. Start Venda and verify sales, inventory, and payment settings.
+
+In-app administration:
+
+- Settings includes database export/import and reset actions.
+- Product and sales data can be exported to Excel-compatible files and
+  imported back.
+- Activity logs can be exported to PDF.
+
+Warning: reset actions are destructive. Create a backup before using them.
+
+
+===============================================================================
+15. DESKTOP BUILDS AND DISTRIBUTION
+===============================================================================
+
+15.1 Linux build
+
+  cd venda
+  source backend/venv/bin/activate
+  python build.py
+
+Outputs:
+
+  dist/Venda
+  dist/venda.sh
+  dist/venda-linux-x86_64.tar.gz (or arm64)
+
+Distribute the archive. The recipient extracts it and runs:
+
+  tar -xzf venda-linux-x86_64.tar.gz -C ~/Venda
+  cd ~/Venda
+  ./venda.sh
+
+If needed:
+
+  chmod +x Venda venda.sh
+
+15.2 Windows build
+
+Run on Windows:
+
+  cd venda
+  backend\venv\Scripts\activate
+  python build.py
+
+Outputs:
+
+  dist\Venda.exe
+  dist\Venda.bat
+  dist\venda-windows-x86_64.zip
+
+Distribute the zip. The recipient extracts it and runs Venda.exe or Venda.bat.
+
+15.3 Build options
+
+  python build.py --skip-frontend
+      Reuse the existing frontend/dist build.
+
+  python build.py --skip-deps
+      Skip backend dependency installation.
+
+  python build.py --no-package
+      Build the executable without creating an archive.
+
+  python build.py --clean
+      Remove build/ and dist/ before building.
+
+  python build.py --target linux|windows|current
+      Select the target platform. It must match the host OS because PyInstaller
+      cannot cross-compile.
+
+15.4 CI workflow
+
+The repository includes .github/workflows/build-desktop.yml. It builds Linux
+and Windows packages on GitHub Actions and uploads the archives as workflow
+artifacts. Run it manually with workflow_dispatch or trigger it with a tag
+matching v*.
+
+
+===============================================================================
+16. TROUBLESHOOTING
+===============================================================================
+
+Python is missing or too old
+  Install Python 3.10.5. On Linux/macOS, pyenv is a common option. Then rerun
+  ./setup.sh.
+
+Node.js is missing or too old
+  Install Node.js 18 or newer from nodejs.org or your package manager. Verify
+  with node --version and npm --version.
+
+Port already in use
+  Stop the process using port 3000 or 8000, or change the port in run.sh and
+  vite.config.ts. Remember to update the Vite proxy target if the backend port
+  changes.
+
+Frontend loads but API calls fail
+  Confirm the backend is running on http://127.0.0.1:8000 and that the Vite
+  proxy is active. In production, open http://localhost:8000 instead of the
+  Vite port.
+
+Camera barcode scanner does not start
+  Grant camera permission to the browser. Use HTTPS or localhost. Check that
+  no other application is using the camera. The hardware scanner must be in
+  keyboard-wedge mode.
+
+Hardware barcode scanner does not add items
+  Confirm the scanner sends Enter after the barcode. Check that the barcode
+  scanner disabled setting is off. Test in a text field first.
+
+Receipt printer does not print
+  Check the printer type and device in Settings. For network printers use
+  host:port (default 9100). For USB use vid:pid in hexadecimal. For serial use
+  port:baud. For file use a device path such as /dev/usb/lp0. Verify the user
+  has permission to access the device.
+
+Desktop window does not open on Linux
+  Install GTK 3 and WebKit2GTK, or set BROWSER=true to open the app in the
+  default browser. For Debian/Ubuntu, install the distribution packages for
+  python3-gi and gir1.2-webkit2-4.1.
+
+Database is locked
+  Close duplicate backend processes and retry. Avoid running multiple backend
+  instances against the same SQLite file.
+
+Payment provider error
+  Verify the active gateway, environment, API user, API key, and webhook
+  secret. Check the provider dashboard and internet connection. For Moala QR,
+  use the phone-number flow because Moala does not provide an API payment-link
+  QR endpoint.
+
+Cannot build a Windows package on Linux
+  PyInstaller does not cross-compile. Build on Windows or use the GitHub
+  Actions workflow.
+
+Forgot admin password
+  Use the create_admin.py utility or restore a database backup. Keep a secure
+  recovery plan for the main admin account.
+
+
+===============================================================================
+17. KNOWN LIMITATIONS
+===============================================================================
+
+- The application is designed for a single local store and a local SQLite
+  database. It is not a multi-store or multi-tenant SaaS platform.
+- Authentication is localStorage-based and does not use JWT or expiring server
+  sessions.
+- Backend authorization is not applied uniformly to every endpoint. Use the
+  app only on a trusted local machine or network.
+- There is no automated test suite, linter configuration, or application CI
+  pipeline in the repository.
+- Database schema changes are manual. There is no migration tool.
+- Moala does not support automatic QR payment links through the current API;
+  the system falls back to the phone-number payment flow.
+- Windows executables must be built on Windows or through CI.
+- Payment provider APIs and availability are controlled by third parties and
+  may change.
+
+
+===============================================================================
+18. MAINTENANCE NOTES
+===============================================================================
+
+- Back up the database and encryption.key before updating the application.
+- Pull the latest source, then rerun ./setup.sh to update dependencies.
+- Rebuild the frontend after frontend changes: npm run build.
+- Rebuild the desktop package after backend, frontend, or dependency changes:
+  python build.py.
+- When adding a database field, update models.py and add the matching ALTER
+  TABLE block in app.py startup migration code.
+- Keep the backend and frontend on matching versions when deploying a built
+  frontend.
+- Review the GitHub Actions artifact for the latest Windows and Linux builds.
+
+===============================================================================
+END OF DOCUMENT
+===============================================================================
