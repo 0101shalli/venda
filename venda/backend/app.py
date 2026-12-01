@@ -4,8 +4,10 @@ import json
 import os
 import random
 import shutil
+import sys
 import threading
 import uuid
+import webbrowser
 from datetime import datetime, timedelta
 
 try:
@@ -44,7 +46,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-static_dir = os.path.join(os.path.dirname(__file__), "..", "frontend", "dist")
+def _get_static_dir() -> str:
+    """Resolve the bundled frontend in source checkouts and PyInstaller builds."""
+    if getattr(sys, "frozen", False):
+        base = getattr(sys, "_MEIPASS", os.path.dirname(sys.executable))
+        return os.path.join(base, "frontend", "dist")
+    return os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "frontend", "dist"))
+
+
+static_dir = _get_static_dir()
 
 
 
@@ -4057,13 +4067,40 @@ def start_api_server(port: int = 8000):
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="info")
 
 
+def _desktop_backend_available() -> bool:
+    if webview is None:
+        return False
+    if sys.platform.startswith("linux"):
+        for module_name in ("gi", "qtpy"):
+            try:
+                __import__(module_name)
+                return True
+            except ImportError:
+                continue
+        return False
+    return True
+
+
 def start_desktop():
     api_port = int(os.getenv("STORE_API_PORT", "8000"))
     server_thread = threading.Thread(target=start_api_server, args=(api_port,), daemon=True)
     server_thread.start()
     url = f"http://127.0.0.1:{api_port}"
-    webview.create_window("General Store IMS", url, width=1280, height=800)
-    webview.start()
+
+    if _desktop_backend_available():
+        try:
+            webview.create_window("General Store IMS", url, width=1280, height=800)
+            webview.start()
+            return
+        except Exception as exc:
+            print(f"Desktop window unavailable ({exc}). Opening the app in your browser instead.")
+
+    webbrowser.open(url)
+    print(f"Venda is running at {url}. Press Ctrl+C to stop it.")
+    try:
+        server_thread.join()
+    except KeyboardInterrupt:
+        pass
 
 
 if __name__ == "__main__":

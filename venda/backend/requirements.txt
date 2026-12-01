@@ -1,7 +1,7 @@
 fastapi==0.118.0
 uvicorn[standard]==0.23.0
 sqlmodel==0.0.8
-pysqlite3>=0.6.0  # SQLite3 fallback for systems without built-in sqlite3
+pysqlite3>=0.6.0 ; sys_platform != "win32"  # SQLite3 fallback for systems without built-in sqlite3
 passlib==1.7.4
 bcrypt==3.2.0
 cryptography>=42.0.0  # AES-256-GCM encryption for payment gateway credentials
@@ -43,7 +43,7 @@ proxy_tools==0.1.0
 pyasn1==0.6.3
 pycparser==3.0
 pydantic==1.10.26
-pysqlite3==0.6.0
+pysqlite3==0.6.0 ; sys_platform != "win32"
 python-barcode==0.14.0
 python-dateutil==2.9.0.post0
 python-dotenv==1.2.2
@@ -63,6 +63,6 @@ starlette==0.48.0
 typing_extensions==4.16.0
 tzdata==2026.2
 uvicorn==0.23.0
-uvloop==0.22.1
+uvloop==0.22.1 ; sys_platform != "win32"
 watchfiles==1.2.0
 websockets==16.0

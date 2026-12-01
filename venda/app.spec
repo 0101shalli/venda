@@ -1,12 +1,28 @@
 # -*- mode: python ; coding: utf-8 -*-
 
+import sys
+from pathlib import Path
+
+from PyInstaller.utils.hooks import collect_submodules
+
+ROOT = Path(SPECPATH).resolve()
+IS_WINDOWS = sys.platform == "win32"
+
+hiddenimports = collect_submodules("uvicorn")
+hiddenimports += collect_submodules("passlib.handlers")
+if IS_WINDOWS:
+    hiddenimports += ["webview.platforms.winforms", "webview.platforms.edgechromium"]
+elif sys.platform == "darwin":
+    hiddenimports += ["webview.platforms.cocoa"]
+else:
+    hiddenimports += ["webview.platforms.gtk"]
 
 a = Analysis(
-    ['/home/lucas/venda_V1/venda/backend/app.py'],
-    pathex=[],
+    [str(ROOT / "backend" / "app.py")],
+    pathex=[str(ROOT / "backend")],
     binaries=[],
-    datas=[('/home/lucas/venda_V1/venda/frontend/dist', 'frontend/dist')],
-    hiddenimports=[],
+    datas=[(str(ROOT / "frontend" / "dist"), "frontend/dist")],
+    hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
@@ -22,14 +38,14 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name='app',
+    name="Venda",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=True,
+    upx=False,
     upx_exclude=[],
     runtime_tmpdir=None,
-    console=True,
+    console=not IS_WINDOWS,
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,
