@@ -92,7 +92,8 @@ function App() {
       `}</style>
       <Sidebar role={auth.role} username={auth.username} onLogout={handleLogout} />
       <main className="flex-1 h-screen overflow-y-auto p-6" style={{ backgroundColor: "var(--color-bg)", color: "var(--color-text)" }}>
-        {forcePasswordChange && <ChangePasswordModal onComplete={() => setForcePasswordChange(false)} />}
+        {/* The server refuses everything else until the password is changed, so load the pages after it. */}
+        {forcePasswordChange ? <ChangePasswordModal onComplete={() => window.location.reload()} /> : (
         <Routes>
           <Route path="/sales" element={allowedRoutes.includes("/sales") ? <SalesTerminal /> : <Navigate to="/sales" />} />
           <Route path="/orders" element={allowedRoutes.includes("/orders") ? <OrdersPage /> : <Navigate to="/sales" />} />
@@ -103,6 +104,7 @@ function App() {
           <Route path="/lending" element={allowedRoutes.includes("/lending") ? <LendingPage /> : <Navigate to="/sales" />} />
           <Route path="*" element={<Navigate to="/sales" />} />
         </Routes>
+        )}
       </main>
     </div>
     </CurrencyProvider>

@@ -1,14 +1,17 @@
 import base64
 import io
 import json
+import math
 import os
 import random
+import re
 import shutil
 import sys
+import tempfile
 import threading
 import uuid
 import webbrowser
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 try:
     import webview
@@ -16,7 +19,7 @@ except Exception:
     webview = None
 
 import uvicorn
-from fastapi import FastAPI, HTTPException, Response, Query, UploadFile, File, Request
+from fastapi import Depends, FastAPI, HTTPException, Response, Query, UploadFile, File, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -26,18 +29,22 @@ from sqlmodel import delete, select, text
 
 try:
     from .database import create_db_and_tables, get_session, engine
-    from .models import User, Product, Batch, InventoryTransaction, Sale, SaleItem, SystemSetting, UserSession, ActivityLog, StoreCredit, LendingAccount, BorrowCard, BorrowCardItem, PaymentGateway, PaymentTransaction
-    from . import payments
-    from .utils import print_receipt_with_timeout
+    from .models import User, Product, Batch, InventoryTransaction, Sale, SaleItem, SystemSetting, UserSession, ActivityLog, StoreCredit, LendingAccount, BorrowCard, BorrowCardItem, PaymentGateway, PaymentTransaction, FinancialEntry
+    from . import access, id_check, payments, validation
+    from .utils import build_labels, build_receipt, list_system_printers, print_receipt_with_timeout
 except (ImportError, SystemError):
     from database import create_db_and_tables, get_session, engine
-    from models import User, Product, Batch, InventoryTransaction, Sale, SaleItem, SystemSetting, UserSession, ActivityLog, StoreCredit, LendingAccount, BorrowCard, BorrowCardItem, PaymentGateway, PaymentTransaction
+    from models import User, Product, Batch, InventoryTransaction, Sale, SaleItem, SystemSetting, UserSession, ActivityLog, StoreCredit, LendingAccount, BorrowCard, BorrowCardItem, PaymentGateway, PaymentTransaction, FinancialEntry
+    import access
+    import id_check
     import payments
-    from utils import print_receipt_with_timeout
+    import validation
+    from utils import build_labels, build_receipt, list_system_printers, print_receipt_with_timeout
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
-app = FastAPI(title="General Store Inventory API")
+# access.authorize runs before every /api route (see the role lists in access.py).
+app = FastAPI(title="General Store Inventory API", dependencies=[Depends(access.authorize)])
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://127.0.0.1:3000", "http://localhost:3000", "http://127.0.0.1:8000"],
@@ -73,6 +80,7 @@ class LoginResponse(BaseModel):
     role: str
     is_first_login: bool
     session_id: int | None = None
+    token: str | None = None
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
@@ -102,8 +110,11 @@ def _logs_enabled(session) -> bool:
 
 
 def _request_actor(request: Request, session, fallback: str = "") -> tuple[str, int | None]:
-    """Return (username, user_id) for the acting user from the X-Username header."""
-    username = (request.headers.get("X-Username") or "").strip() or fallback
+    """Return (username, user_id) of the signed-in user, or of `fallback` when nobody is."""
+    caller = getattr(request.state, "caller", None)
+    if caller:
+        return caller["username"], caller["id"]
+    username = fallback
     if not username:
         return "", None
     user = session.exec(select(User).where(User.username == username)).first()
@@ -145,6 +156,35 @@ def _expiry_state(expiry_str: str, today=None) -> tuple:
     return bool(expiry_str and expiry_str < today.isoformat()), False, None
 
 
+def _profit_percentage(cost_price: float, selling_price: float) -> float:
+    """Markup on cost. Always derived from the prices so it can never disagree with them."""
+    return round((selling_price - cost_price) / cost_price * 100, 2) if cost_price > 0 else 0.0
+
+
+DEFAULT_LOW_STOCK_LEVEL = 10
+
+
+def _stock_info(p: Product) -> dict:
+    """The one definition of stock levels, used by the list, its filters and the totals.
+
+    Units reserved by layaway cannot be sold, so they do not count.
+    """
+    available = p.current_stock - (p.on_hold or 0)
+    low_level = p.min_stock_level if p.min_stock_level > 0 else DEFAULT_LOW_STOCK_LEVEL
+    if available <= 0:
+        status = "Out of Stock"
+    elif available <= low_level:
+        status = "Low Stock"
+    else:
+        status = "In Stock"
+    return {
+        "available_stock": available,
+        "low_stock_level": low_level,
+        "stock_status": status,
+        "needs_restock": available <= max(0, p.reorder_point),
+    }
+
+
 def _product_to_dict(p: Product, session=None) -> dict:
     batch_info = {}
     if session is not None and p.batch_id:
@@ -177,8 +217,9 @@ def _product_to_dict(p: Product, session=None) -> dict:
         "category": p.category,
         "cost_price": p.cost_price,
         "selling_price": p.selling_price,
-        "profit_percentage": p.profit_percentage,
+        "profit_percentage": _profit_percentage(p.cost_price, p.selling_price),
         "current_stock": p.current_stock,
+        **_stock_info(p),
         "on_hold": p.on_hold or 0,
         "min_stock_level": p.min_stock_level,
         "reorder_point": p.reorder_point,
@@ -251,6 +292,13 @@ def startup_event() -> None:
             conn.execute(text("ALTER TABLE user ADD COLUMN disabled INTEGER DEFAULT 0"))
             conn.commit()
 
+    # Schema migration: add the sign-in token to usersession table
+    with engine.connect() as conn:
+        us_cols = {row["name"] for row in conn.execute(text("PRAGMA table_info(usersession)")).mappings()}
+        if "token_hash" not in us_cols:
+            conn.execute(text("ALTER TABLE usersession ADD COLUMN token_hash TEXT"))
+            conn.commit()
+
     # Schema migration: add bulk pricing columns to saleitem table
     with engine.connect() as conn:
         si_cols = {row["name"] for row in conn.execute(text("PRAGMA table_info(saleitem)")).mappings()}
@@ -258,6 +306,7 @@ def startup_event() -> None:
             "is_bulk": "BOOLEAN DEFAULT 0",
             "bulk_units": "INTEGER DEFAULT 0",
             "bulk_quantity": "INTEGER DEFAULT 0",
+            "unit_cost": "REAL",
         }
         for col_name, col_def in si_new.items():
             if col_name not in si_cols:
@@ -392,7 +441,7 @@ def startup_event() -> None:
             "store_website": "",
             "store_location": "",
             "barcode_scanner_disabled": "false",
-            "printer_type": "file",
+            "printer_type": "system",
             "printer_device": "",
             "bargain_enabled": "false",
             "system_logs_enabled": "true",
@@ -441,16 +490,15 @@ def login(request: Request, request_body: LoginRequest, response: Response):
         if user.is_first_login:
             log_activity(user.username, user.id, "LOGIN", "Login (first login)")
             response.status_code = 403
-            return {"username": user.username, "role": user.role, "is_first_login": True}
+            # This token only opens the change-password route (see access.py).
+            token, session_id = access.start_session(session, user)
+            return {"username": user.username, "role": user.role, "is_first_login": True,
+                    "session_id": session_id, "token": token}
 
-        # Create user session for time tracking
-        user_session = UserSession(user_id=user.id, username=user.username)
-        session.add(user_session)
-        session.commit()
-        session.refresh(user_session)
-
+        token, session_id = access.start_session(session, user)
         log_activity(user.username, user.id, "LOGIN", "User logged in")
-        return {"username": user.username, "role": user.role, "is_first_login": False, "session_id": user_session.id}
+        return {"username": user.username, "role": user.role, "is_first_login": False,
+                "session_id": session_id, "token": token}
 
 
 @app.get("/api/analytics")
@@ -518,6 +566,10 @@ def analytics_detailed():
         )).mappings()
         today_revenue = float(today_row.first()["total"] or 0)
 
+        inventory_value = float(conn.execute(text(
+            "SELECT COALESCE(SUM(current_stock * cost_price), 0) FROM product"
+        )).scalar() or 0)
+
     return {
         "sales_changes": sales_changes,
         "top_products": top_products,
@@ -525,6 +577,7 @@ def analytics_detailed():
         "seasonal_sales": seasonal_sales,
         "daily_inventory": daily_inventory,
         "today_revenue": today_revenue,
+        "inventory_value": inventory_value,
     }
 
 
@@ -533,23 +586,18 @@ class ChangePasswordRequest(BaseModel):
 
 
 @app.post("/api/logout")
-def logout(request: Request, body: dict):
-    session_id = body.get("session_id")
-    username = (request.headers.get("X-Username") or "").strip()
-    if session_id:
-        with get_session() as db_session:
-            user_session = db_session.get(UserSession, session_id)
-            if user_session and not user_session.logout_time:
-                user_session.logout_time = datetime.utcnow()
-                if user_session.login_time:
-                    delta = (user_session.logout_time - user_session.login_time).total_seconds()
-                    user_session.duration_seconds = round(delta, 2)
-                db_session.add(user_session)
-                db_session.commit()
-                if not username:
-                    username = user_session.username
-    if username:
-        log_activity(username, None, "LOGOUT", "User logged out")
+def logout(request: Request):
+    caller = request.state.caller
+    with get_session() as db_session:
+        user_session = db_session.get(UserSession, caller["session_id"])
+        user_session.logout_time = datetime.utcnow()
+        user_session.token_hash = None
+        if user_session.login_time:
+            delta = (user_session.logout_time - user_session.login_time).total_seconds()
+            user_session.duration_seconds = round(delta, 2)
+        db_session.add(user_session)
+        db_session.commit()
+    log_activity(caller["username"], caller["id"], "LOGOUT", "User logged out")
     return {"message": "Logged out"}
 
 
@@ -595,17 +643,15 @@ def change_password(request: Request, request_body: ChangePasswordRequest):
         raise HTTPException(status_code=400, detail="Password must be at least 6 characters")
 
     with get_session() as session:
-        admin = session.exec(select(User).where(User.username == "admin")).first()
-        if admin:
-            admin.password_hash = get_password_hash(request_body.password)
-            admin.is_first_login = False
-            session.add(admin)
-            session.commit()
-            username, user_id = _request_actor(request, session, "admin")
-            log_activity(username, user_id, "CHANGE_PASSWORD", "Password changed")
-            return {"message": "Password updated successfully"}
-
-    raise HTTPException(status_code=500, detail="Unable to update password")
+        caller = request.state.caller
+        user = session.get(User, caller["id"])
+        user.password_hash = get_password_hash(request_body.password)
+        user.is_first_login = False
+        session.add(user)
+        access.end_sessions(session, user.id, keep=caller["session_id"])
+        session.commit()
+        log_activity(user.username, user.id, "CHANGE_PASSWORD", "Password changed")
+        return {"message": "Password updated successfully"}
 
 
 # ---------------------------------------------------------------------------
@@ -613,8 +659,11 @@ def change_password(request: Request, request_body: ChangePasswordRequest):
 # ---------------------------------------------------------------------------
 
 @app.get("/api/settings")
-def get_settings():
+def get_settings(request: Request):
     with get_session() as session:
+        if not request.state.caller:
+            # The sign-in page only needs the shop's name and logo.
+            return {key: _get_setting(session, key) or "" for key in ("store_name", "store_logo")}
         currency = _get_setting(session, "currency") or "XAF"
         receipt_printing = _get_setting(session, "receipt_printing") or "false"
         card_button_disabled = _get_setting(session, "card_button_disabled") or "false"
@@ -626,7 +675,7 @@ def get_settings():
         store_website = _get_setting(session, "store_website") or ""
         store_location = _get_setting(session, "store_location") or ""
         barcode_scanner_disabled = _get_setting(session, "barcode_scanner_disabled") or "false"
-        printer_type = _get_setting(session, "printer_type") or "file"
+        printer_type = _get_setting(session, "printer_type") or "system"
         printer_device = _get_setting(session, "printer_device") or ""
         bargain_enabled = _get_setting(session, "bargain_enabled") or "false"
         system_logs_enabled = _get_setting(session, "system_logs_enabled") or "true"
@@ -657,7 +706,20 @@ def get_settings():
 
 @app.put("/api/settings")
 def update_settings(request: Request, body: dict):
+    for field, check, label in (
+        ("store_email", validation.clean_email, "Store email"),
+        ("store_contact1", validation.clean_phone, "Contact 1"),
+        ("store_contact2", validation.clean_phone, "Contact 2"),
+        ("store_website", validation.clean_website, "Store website"),
+    ):
+        if field in body:
+            body[field] = check(body[field], label)
+    if "printer_type" in body and body["printer_type"] not in PRINTER_TYPES:
+        raise HTTPException(status_code=400, detail="Unknown printer type")
     with get_session() as session:
+        if "printer_device" in body:
+            printer_type = body.get("printer_type") or _get_setting(session, "printer_type") or "system"
+            body["printer_device"] = validation.clean_printer_device(body["printer_device"], printer_type)
         if "currency" in body:
             _set_setting(session, "currency", str(body["currency"]))
         if "receipt_printing" in body:
@@ -710,7 +772,7 @@ def get_profit_default():
 @app.put("/api/settings/profit-default")
 def update_profit_default(request: Request, body: dict):
     with get_session() as session:
-        _set_setting(session, "default_profit_percentage", str(body.get("value", 0)))
+        _set_setting(session, "default_profit_percentage", str(validation.clean_number(body.get("value"), "Profit percentage")))
         session.commit()
         actor, actor_id = _request_actor(request, session)
         log_activity(actor, actor_id, "UPDATE_SETTINGS", f"Updated default profit percentage to {body.get('value', 0)}%")
@@ -828,6 +890,10 @@ def _apply_gateway_payload(session, row: PaymentGateway, body: dict) -> None:
             raise HTTPException(status_code=400, detail="Environment must be 'sandbox' or 'live'")
         row.environment = env
 
+    if body.get("master_phone_number"):
+        body["master_phone_number"] = validation.clean_phone(body["master_phone_number"], "Receiving phone number")
+    if str(body.get("base_url") or "").strip() and not re.fullmatch(r"https?://[^\s/]+\S*", str(body["base_url"]).strip()):
+        raise HTTPException(status_code=400, detail="Base URL must start with https:// or http://")
     for field in ("api_user", "base_url", "master_phone_number", "bank_name", "bank_account_number"):
         if field in body:
             value = str(body[field]).strip()
@@ -1074,9 +1140,9 @@ def initiate_momo_payment(request: Request, body: dict):
         raise HTTPException(status_code=400, detail="No items in the sale")
     msisdn = _normalize_phone_or_400(str(body.get("phone_number", "")).strip())
     operator = _normalize_operator(body.get("operator")) or payments.detect_carrier(msisdn)
-    cashier_username = str(body.get("cashier_username", "") or "")
 
     with get_session() as session:
+        cashier_username = _request_actor(request, session)[0]
         gateway = _pick_active_gateway(session)
         payment = PaymentTransaction(
             gateway_id=gateway.id,
@@ -1127,9 +1193,9 @@ def create_momo_qr_payment(request: Request, body: dict):
     items = body.get("items", [])
     if not items:
         raise HTTPException(status_code=400, detail="No items in the sale")
-    cashier_username = str(body.get("cashier_username", "") or "")
 
     with get_session() as session:
+        cashier_username = _request_actor(request, session)[0]
         gateway = _pick_active_gateway(session)
         cfg = payments.GatewayConfig.from_row(gateway)
         adapter = payments.adapter_for(cfg.name)
@@ -1221,7 +1287,7 @@ def confirm_momo_payment(request: Request, body: dict):
         if not gateway or gateway.gateway_name != "bank_transfer":
             raise HTTPException(status_code=400, detail="This payment cannot be confirmed manually")
 
-    result = _finalize_momo_sale(request, payment_id, str(body.get("cashier_username", "") or ""))
+    result = _finalize_momo_sale(request, payment_id, request.state.caller["username"])
     return {"status": "successful", "payment_id": payment_id, "sale": result}
 
 
@@ -1377,9 +1443,9 @@ def payment_webhook(gateway_name: str, request: Request, body: dict):
 # ---------------------------------------------------------------------------
 
 @app.get("/api/profile")
-def get_profile(username: str = Query(...)):
+def get_profile(request: Request):
     with get_session() as session:
-        user = session.exec(select(User).where(User.username == username)).first()
+        user = session.get(User, request.state.caller["id"])
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
         return {
@@ -1398,17 +1464,15 @@ def get_profile(username: str = Query(...)):
 
 
 @app.put("/api/profile")
-def update_profile(request: Request, username: str = Query(...), body: dict = None):
+def update_profile(request: Request, body: dict = None):
     if body is None:
         body = {}
     with get_session() as session:
-        user = session.exec(select(User).where(User.username == username)).first()
+        user = session.get(User, request.state.caller["id"])
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
-        for field in ["full_name", "email", "bio", "profile_image",
-                       "social_twitter", "social_facebook", "social_linkedin", "social_instagram"]:
-            if field in body:
-                setattr(user, field, body[field])
+        for field, value in validation.clean_profile(body).items():
+            setattr(user, field, value)
         session.add(user)
         session.commit()
         actor, actor_id = _request_actor(request, session)
@@ -1450,6 +1514,12 @@ def get_users():
         ]
 
 
+def _check_may_manage(request: Request, user: User | None = None, new_role: str | None = None) -> None:
+    """Managers cannot touch administrator accounts or create new ones."""
+    if request.state.caller["role"] != "admin" and "admin" in (user.role if user else None, new_role):
+        raise HTTPException(status_code=403, detail="Only an administrator can manage administrator accounts")
+
+
 @app.post("/api/users")
 def create_user(request: Request, body: dict):
     username = body.get("username", "").strip()
@@ -1458,10 +1528,14 @@ def create_user(request: Request, body: dict):
 
     if not username:
         raise HTTPException(status_code=400, detail="Username is required")
-    if not password:
-        raise HTTPException(status_code=400, detail="Password is required")
+    if not re.fullmatch(r"[\w.-]{2,30}", username):
+        raise HTTPException(status_code=400, detail="Username must be 2 to 30 letters, digits, dots, dashes or underscores")
+    if len(password) < 6:
+        raise HTTPException(status_code=400, detail="Password must be at least 6 characters")
+    profile = validation.clean_profile(body)
     if role not in ("admin", "manager1", "manager2", "cashier"):
         raise HTTPException(status_code=400, detail="Invalid role")
+    _check_may_manage(request, new_role=role)
 
     with get_session() as session:
         existing = session.exec(select(User).where(User.username == username)).first()
@@ -1483,14 +1557,7 @@ def create_user(request: Request, body: dict):
             password_hash=get_password_hash(password),
             role=role,
             is_first_login=False,
-            full_name=body.get("full_name"),
-            email=body.get("email"),
-            bio=body.get("bio"),
-            profile_image=body.get("profile_image"),
-            social_twitter=body.get("social_twitter"),
-            social_facebook=body.get("social_facebook"),
-            social_linkedin=body.get("social_linkedin"),
-            social_instagram=body.get("social_instagram"),
+            **profile,
         )
         session.add(user)
         session.commit()
@@ -1510,14 +1577,18 @@ def update_user(request: Request, user_id: int, body: dict):
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
 
+        _check_may_manage(request, user, body.get("role"))
+        if user.id == request.state.caller["id"] and body.get("role", user.role) != user.role:
+            raise HTTPException(status_code=400, detail="You cannot change your own role")
+        if body.get("password") and len(str(body["password"])) < 6:
+            raise HTTPException(status_code=400, detail="Password must be at least 6 characters")
+
         # Prevent disabling the admin user
         if user.username == "admin" and body.get("disabled"):
             raise HTTPException(status_code=400, detail="Cannot disable the main administrator account")
 
-        for field in ["full_name", "email", "bio", "profile_image",
-                       "social_twitter", "social_facebook", "social_linkedin", "social_instagram"]:
-            if field in body:
-                setattr(user, field, body[field])
+        for field, value in validation.clean_profile(body).items():
+            setattr(user, field, value)
         if "role" in body:
             new_role = body["role"]
             if new_role not in ("admin", "manager1", "manager2", "cashier"):
@@ -1535,7 +1606,8 @@ def update_user(request: Request, user_id: int, body: dict):
         if "disabled" in body:
             user.disabled = bool(body["disabled"])
         if body.get("password"):
-            user.password_hash = get_password_hash(body["password"])
+            user.password_hash = get_password_hash(str(body["password"]))
+            access.end_sessions(session, user.id, keep=request.state.caller["session_id"])
 
         session.add(user)
         session.commit()
@@ -1555,6 +1627,16 @@ def delete_user(request: Request, user_id: int):
         user = session.exec(select(User).where(User.id == user_id)).first()
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
+        _check_may_manage(request, user)
+        if user.username == "admin" or user.id == request.state.caller["id"]:
+            raise HTTPException(status_code=400, detail="This account cannot be deleted")
+        # Sales and stock movements must keep pointing to the person who made them.
+        for model, column in ((Sale, Sale.cashier_id), (InventoryTransaction, InventoryTransaction.user_id)):
+            if session.exec(select(model.id).where(column == user.id)).first():
+                raise HTTPException(status_code=400, detail="This user has recorded sales or stock changes. Disable the account instead")
+        # SQLite reuses freed ids, so nothing may be left pointing to this one.
+        session.exec(delete(UserSession).where(UserSession.user_id == user.id))
+        session.execute(text("UPDATE activitylog SET user_id = NULL WHERE user_id = :id"), {"id": user.id})
         session.delete(user)
         session.commit()
         actor, actor_id = _request_actor(request, session)
@@ -1572,9 +1654,11 @@ def reset_user_password(request: Request, user_id: int, body: dict):
         user = session.exec(select(User).where(User.id == user_id)).first()
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
+        _check_may_manage(request, user)
         user.password_hash = get_password_hash(password)
         user.is_first_login = False
         session.add(user)
+        access.end_sessions(session, user.id, keep=request.state.caller["session_id"])
         session.commit()
         actor, actor_id = _request_actor(request, session)
         log_activity(actor, actor_id, "RESET_PASSWORD", f"Reset password for '{user.username}'")
@@ -1636,6 +1720,183 @@ def get_sales():
         return result
 
 
+def _print_receipt(receipt: dict, printer: tuple[str, str] | None = None) -> None:
+    """Print a receipt with the store's branding; raises HTTP 503 if it fails.
+
+    `printer` is (type, device); the printer saved in Settings when left out.
+    """
+    with get_session() as session:
+        def setting(key: str) -> str:
+            return (_get_setting(session, key) or "").strip()
+
+        store = {
+            "name": setting("store_name"),
+            "logo": setting("store_logo"),
+            "contacts": [
+                v for v in (
+                    setting("store_location"),
+                    " / ".join(c for c in (setting("store_contact1"), setting("store_contact2")) if c),
+                    setting("store_email"),
+                    setting("store_website"),
+                ) if v
+            ],
+        }
+        printer_type, printer_device = printer or (setting("printer_type") or "system", setting("printer_device"))
+
+    # Printing takes seconds, so the database session is closed by now.
+    result = print_receipt_with_timeout(build_receipt(store, receipt), printer_type, printer_device)
+    if not result["success"]:
+        raise HTTPException(status_code=503, detail=result["error"])
+
+
+@app.get("/api/printers")
+def get_printers():
+    return {"printers": list_system_printers()}
+
+
+class LabelRequestItem(BaseModel):
+    product_id: int
+    copies: int = 1
+
+
+class LabelPrintRequest(BaseModel):
+    items: list[LabelRequestItem]
+    cut_each: bool = True
+
+
+@app.post("/api/print/labels")
+def print_labels(body: LabelPrintRequest):
+    """Print product labels on the POS printer."""
+    if not body.items:
+        raise HTTPException(status_code=400, detail="Select at least one product")
+    if any(i.copies < 1 for i in body.items):
+        raise HTTPException(status_code=400, detail="Copies must be at least 1")
+    count = sum(i.copies for i in body.items)
+    if count > 300:
+        raise HTTPException(status_code=400, detail="Print at most 300 labels at a time")
+    with get_session() as session:
+        currency = _get_setting(session, "currency") or "XAF"
+        labels = []
+        for item in body.items:
+            product = session.get(Product, item.product_id)
+            if not product:
+                raise HTTPException(status_code=404, detail="Product not found")
+            if len(product.barcode) > 23 or not product.barcode.isascii():
+                raise HTTPException(status_code=400, detail=f"The barcode of {product.name} cannot be printed (23 plain characters at most)")
+            labels.append({
+                "name": product.name,
+                "barcode": product.barcode,
+                "price": f"{currency} {product.selling_price:,.2f}",
+                "copies": item.copies,
+            })
+        store_name = _get_setting(session, "store_name") or ""
+        printer_type = _get_setting(session, "printer_type") or "system"
+        printer_device = _get_setting(session, "printer_device") or ""
+    result = print_receipt_with_timeout(
+        build_labels(store_name, labels, body.cut_each), printer_type, printer_device, wait=25 + count,
+    )
+    if not result["success"]:
+        raise HTTPException(status_code=503, detail=result["error"])
+    return {"message": "Labels printed", "count": count}
+
+
+class ReceiptItem(BaseModel):
+    name: str
+    detail: str = ""
+    total: str = ""
+
+
+class ReceiptPrintRequest(BaseModel):
+    title: str = ""
+    info: list[tuple[str, str]] = []
+    items: list[ReceiptItem] = []
+    totals: list[tuple[str, str]] = []
+    barcode: str = ""
+    footer: str = ""
+
+
+@app.post("/api/print/receipt")
+def print_receipt(body: ReceiptPrintRequest):
+    _print_receipt(body.dict())
+    return {"message": "Receipt printed"}
+
+
+PRINTER_TYPES = ("system", "cups", "file", "network", "usb", "serial", "dummy")
+
+
+class PrinterTestRequest(BaseModel):
+    printer_type: str = "system"
+    printer_device: str = ""
+
+
+@app.post("/api/print/test")
+def print_test_page(request: Request, body: PrinterTestRequest):
+    """Print a test page on the given printer, so it can be tried before saving."""
+    if body.printer_type not in PRINTER_TYPES:
+        raise HTTPException(status_code=400, detail="Unknown printer type")
+    device = validation.clean_printer_device(body.printer_device, body.printer_type)
+    _print_receipt({
+        "title": "PRINTER TEST",
+        "info": [
+            ["Date", datetime.now().strftime("%Y-%m-%d %H:%M")],
+            ["Printer", device or "Default"],
+            ["User", request.state.caller["username"]],
+        ],
+        "items": [{"name": "Sample item", "detail": "2 x 500.00", "total": "1,000.00"}],
+        "totals": [["TOTAL", "1,000.00"]],
+        "barcode": "7501234567893",
+        "footer": "If you can read this, the printer works.",
+    }, (body.printer_type, device))
+    return {"message": "Test page printed"}
+
+
+@app.post("/api/sales/{sale_id}/receipt")
+def print_sale_receipt(sale_id: int):
+    """Print a new sale's receipt, if automatic receipts are enabled.
+
+    Separate from recording the sale so a slow printer never delays checkout.
+    """
+    with get_session() as session:
+        if (_get_setting(session, "receipt_printing") or "false") != "true":
+            return {"printed": False}
+        sale = session.get(Sale, sale_id)
+        if not sale:
+            raise HTTPException(status_code=404, detail="Sale not found")
+        cashier = session.get(User, sale.cashier_id)
+        currency = _get_setting(session, "currency") or "XAF"
+        items = []
+        for item in session.exec(select(SaleItem).where(SaleItem.sale_id == sale.id)).all():
+            product = session.get(Product, item.product_id)
+            name = product.name if product else "Item"
+            quantity, price = item.quantity, item.unit_price
+            if item.is_bulk and item.bulk_units and item.bulk_quantity:
+                name, quantity = f"{name} (BULK)", item.bulk_units
+                price = round(item.unit_price * item.bulk_quantity, 2)
+                # unit_price was rounded when stored; prefer the exact pack price.
+                if product and abs(product.bulk_price - price) <= 0.01 * item.bulk_quantity:
+                    price = product.bulk_price
+            items.append({
+                "name": name,
+                "detail": f"{quantity} x {price:,.2f}",
+                "total": f"{quantity * price:,.2f}",
+            })
+        # Timestamps are stored in UTC; the customer expects local time.
+        local_time = sale.timestamp.replace(tzinfo=timezone.utc).astimezone()
+        receipt = {
+            "info": [
+                ["Invoice", sale.invoice_number],
+                ["Date", local_time.strftime("%Y-%m-%d %H:%M")],
+                ["Cashier", cashier.username if cashier else "N/A"],
+                ["Payment", sale.payment_method],
+            ],
+            "items": items,
+            "totals": [["TOTAL", f"{currency} {sale.total_amount:,.2f}"]],
+            "footer": "THANK YOU!",
+        }
+    _print_receipt(receipt)
+    return {"printed": True}
+
+
 def _record_sale(
     request: Request,
     payment_method: str,
@@ -1643,7 +1904,7 @@ def _record_sale(
     items: list,
     on_sale_created=None,
 ) -> dict:
-    """Create a sale, decrement stock and print the receipt.
+    """Create a sale and decrement stock.
 
     Shared by POST /api/sales and the mobile money flow, which records the sale
     only once the gateway confirms the payment. `on_sale_created(session, sale)`
@@ -1651,8 +1912,6 @@ def _record_sale(
     """
     if not items:
         raise HTTPException(status_code=400, detail="No items in the sale")
-
-    receipt_text = None
 
     with get_session() as session:
         # Find the actual cashier
@@ -1750,6 +2009,7 @@ def _record_sale(
                 "product_id": product.id,
                 "quantity": qty,
                 "unit_price": unit_price,
+                "unit_cost": product.cost_price,
                 "is_bulk": is_bulk,
                 "bulk_units": bulk_units,
                 "bulk_quantity": bulk_qty if is_bulk else 0,
@@ -1776,9 +2036,6 @@ def _record_sale(
 
         invoice = f"INV-{int(datetime.utcnow().timestamp() * 1000)}"
         currency = _get_setting(session, "currency") or "XAF"
-        receipt_printing = _get_setting(session, "receipt_printing") or "false"
-        printer_type = _get_setting(session, "printer_type") or "file"
-        printer_device = _get_setting(session, "printer_device") or ""
         sale = Sale(
             invoice_number=invoice,
             total_amount=total,
@@ -1792,57 +2049,11 @@ def _record_sale(
         for si in sale_items:
             session.add(SaleItem(sale_id=sale.id, product_id=si["product_id"],
                                  quantity=si["quantity"], unit_price=si["unit_price"],
+                                 unit_cost=si["unit_cost"],
                                  is_bulk=si.get("is_bulk", False),
                                  bulk_units=si.get("bulk_units", 0),
                                  bulk_quantity=si.get("bulk_quantity", 0)))
         session.commit()
-
-        if receipt_printing == "true":
-            store_name = (_get_setting(session, "store_name") or "").strip() or "GENERAL STORE"
-            store_logo = (_get_setting(session, "store_logo") or "").strip()
-            store_contact = "; ".join(
-                v
-                for v in [
-                    (_get_setting(session, "store_contact1") or "").strip(),
-                    (_get_setting(session, "store_contact2") or "").strip(),
-                    (_get_setting(session, "store_email") or "").strip(),
-                    (_get_setting(session, "store_website") or "").strip(),
-                    (_get_setting(session, "store_location") or "").strip(),
-                ]
-                if v
-            )
-            lines = []
-            lines.append("=" * 32)
-            lines.append(f"       {store_name[:24]}")
-            lines.append("=" * 32)
-            if store_contact:
-                lines.append(store_contact[:32])
-                lines.append("-" * 32)
-            lines.append(f"Invoice: {invoice}")
-            lines.append(f"Date: {datetime.utcnow().strftime('%Y-%m-%d %H:%M')}")
-            lines.append(f"Cashier: {cashier.username if cashier else 'N/A'}")
-            lines.append(f"Payment: {payment_method}")
-            lines.append("-" * 32)
-            for d in item_details:
-                if d.get("is_bulk"):
-                    name = f"{d['name'][:14]} (BULK)"
-                    display_qty = d.get("bulk_units") or 1
-                    pack_price = d.get("bulk_pack_price") or d["price"]
-                    lines.append(f"{name:<20} {display_qty:>3} x {currency} {pack_price:>10.2f}")
-                    lines.append(f"{'':>24} {currency} {d['line_total']:>10.2f}")
-                else:
-                    lines.append(f"{d['name'][:20]:<20} {d['qty']:>3} x {currency} {d['price']:>10.2f}")
-                    lines.append(f"{'':>24} {currency} {d['line_total']:>10.2f}")
-            lines.append("-" * 32)
-            lines.append(f"{'TOTAL':>24} {currency} {total:>10.2f}")
-            lines.append("=" * 32)
-            lines.append("       THANK YOU!")
-            lines.append("=" * 32)
-            receipt_text = "\n".join(lines)
-
-        print_status = None
-        if receipt_text:
-            print_status = print_receipt_with_timeout(receipt_text, printer_type, printer_device)
 
         actor, actor_id = _request_actor(request, session, cashier.username if cashier else "")
         item_summary = ", ".join(f"{d['name']} x{d['qty']}" for d in item_details)
@@ -1859,8 +2070,6 @@ def _record_sale(
             "invoice_number": invoice,
             "total_amount": total,
             "message": "Sale completed",
-            "receipt_printed": (print_status or {}).get("success") if print_status else None,
-            "receipt_error": (print_status or {}).get("error") if print_status else None,
         }
 
 
@@ -1869,7 +2078,7 @@ def create_sale(request: Request, body: dict):
     return _record_sale(
         request,
         body.get("payment_method", "Cash"),
-        body.get("cashier_username", ""),
+        request.state.caller["username"],
         body.get("items", []),
     )
 
@@ -1935,8 +2144,10 @@ def create_refund(request: Request, body: dict):
         sale_item_id = body.get("sale_item_id")
         product_id = body.get("product_id")
         quantity = int(body.get("quantity") or 0)
-        client_name = (body.get("client_name") or "").strip()
-        client_age = (body.get("client_age") or "").strip()
+        client_name = validation.clean_name(body.get("client_name"), "Client name")
+        client_age = validation.clean_text(body.get("client_age"))
+        if client_age:
+            client_age = str(validation.clean_number(client_age, "Age", minimum=1, maximum=120, whole=True))
         client_address = (body.get("client_address") or "").strip()
         credit_code = (body.get("credit_code") or "").strip()
 
@@ -1951,12 +2162,13 @@ def create_refund(request: Request, body: dict):
         if quantity > sale_item.quantity:
             raise HTTPException(status_code=400, detail=f"Refund quantity cannot exceed the sold quantity ({sale_item.quantity})")
 
-        already_refunded = session.exec(
-            select(StoreCredit).where(StoreCredit.sale_item_id == sale_item.id)
-        ).first()
+        # An item can be refunded in several parts, so count all of them.
+        already_refunded = sum(session.exec(
+            select(StoreCredit.quantity).where(StoreCredit.sale_item_id == sale_item.id)
+        ).all())
         if already_refunded:
-            remaining = sale_item.quantity - already_refunded.quantity
-            if already_refunded.quantity >= sale_item.quantity:
+            remaining = sale_item.quantity - already_refunded
+            if remaining <= 0:
                 raise HTTPException(status_code=400, detail="This item has already been fully refunded")
             if quantity > remaining:
                 raise HTTPException(status_code=400, detail=f"Only {remaining} item(s) remain refundable")
@@ -2018,6 +2230,7 @@ def create_refund(request: Request, body: dict):
             product_id=product.id,
             quantity=quantity,
             unit_price=round(-unit_price, 2),
+            unit_cost=sale_item.unit_cost if sale_item.unit_cost is not None else product.cost_price,
         ))
 
         final_code = _make_unique_credit_code(session, credit_code)
@@ -2493,7 +2706,7 @@ def get_product_bargain(product_id: int):
 
 @app.put("/api/products/{product_id}/profit")
 def update_product_profit(request: Request, product_id: int, body: dict):
-    profit_pct = body.get("profit_percentage", 0)
+    profit_pct = validation.clean_number(body.get("profit_percentage"), "Profit percentage")
     with get_session() as session:
         product = session.exec(select(Product).where(Product.id == product_id)).first()
         if not product:
@@ -2516,7 +2729,7 @@ def update_product_profit(request: Request, product_id: int, body: dict):
 
 @app.put("/api/products/bulk-profit")
 def bulk_update_profit(request: Request, body: dict):
-    profit_pct = body.get("profit_percentage", 0)
+    profit_pct = validation.clean_number(body.get("profit_percentage"), "Profit percentage")
     with get_session() as session:
         products = session.exec(select(Product)).all()
         count = 0
@@ -2667,14 +2880,10 @@ def get_inventory(category: str = "", stock_status: str = "", state: str = "", s
         product_dicts = [_product_to_dict(p, session) for p in products]
 
         def _matches_stock_status(d: dict) -> bool:
-            if stock_status == "In Stock":
-                return d["current_stock"] > 10
-            if stock_status == "Low Stock":
-                return 0 < d["current_stock"] <= 10
-            if stock_status == "Out of Stock":
-                return d["current_stock"] == 0
             if stock_status == "Restock Needed":
-                return d["current_stock"] < d["reorder_point"]
+                return d["needs_restock"]
+            if stock_status in ("In Stock", "Low Stock", "Out of Stock"):
+                return d["stock_status"] == stock_status
             return stock_status in ("", "All")
 
         def _matches_state(d: dict) -> bool:
@@ -2736,19 +2945,18 @@ def inventory_stats():
         products = session.exec(select(Product)).all()
 
         total_products = len(products)
-        in_stock = sum(1 for p in products if p.current_stock > 10)
-        low_stock = sum(1 for p in products if 0 < p.current_stock <= 10)
-        out_of_stock = sum(1 for p in products if p.current_stock == 0)
+        levels = [_stock_info(p) for p in products]
+        in_stock = sum(1 for l in levels if l["stock_status"] == "In Stock")
+        low_stock = sum(1 for l in levels if l["stock_status"] == "Low Stock")
+        out_of_stock = sum(1 for l in levels if l["stock_status"] == "Out of Stock")
+        restock = sum(1 for l in levels if l["needs_restock"])
         total_value = sum(p.current_stock * p.cost_price for p in products)
         total_retail_value = sum(p.current_stock * p.selling_price for p in products)
 
         today_str = datetime.utcnow().date().isoformat()
         expired_products = 0
         soon_expired = 0
-        restock = 0
         for p in products:
-            if p.current_stock < p.reorder_point:
-                restock += 1
             if p.is_batch_tracked and p.batch_id:
                 batch = session.get(Batch, p.batch_id)
                 if batch and batch.expiry_date:
@@ -2774,8 +2982,42 @@ def inventory_stats():
         }
 
 
+def _clean_product(data: dict) -> dict:
+    """Check the fields present in a product form and return them tidied."""
+    cleaned = dict(data)
+    if "name" in data:
+        cleaned["name"] = validation.clean_text(data["name"])
+        if not cleaned["name"]:
+            raise HTTPException(status_code=400, detail="Product name is required")
+    for field, label, whole, maximum in (
+        ("cost_price", "Cost price", False, None),
+        ("selling_price", "Selling price", False, None),
+        ("current_stock", "Current stock", True, None),
+        ("min_stock_level", "Minimum stock level", True, None),
+        ("reorder_point", "Reorder point", True, None),
+        ("credit_discount_percentage", "Credit discount", False, 100),
+        ("credit_duration_days", "Credit duration", True, None),
+        ("bulk_quantity", "Bulk quantity", True, None),
+        ("bulk_price", "Bulk price", False, None),
+    ):
+        if data.get(field) is not None:
+            cleaned[field] = validation.clean_number(data[field], label, maximum=maximum, whole=whole)
+    if data.get("min_selling_price") is not None:
+        cleaned["min_selling_price"] = validation.clean_number(data["min_selling_price"], "Minimum selling price")
+    if data.get("supplier_email") is not None:
+        cleaned["supplier_email"] = validation.clean_email(data["supplier_email"], "Supplier email")
+    if data.get("supplier_phone") is not None:
+        cleaned["supplier_phone"] = validation.clean_phone(data["supplier_phone"], "Supplier phone")
+    made = validation.clean_date(data.get("manufacturing_date"), "Manufacturing date")
+    expires = validation.clean_date(data.get("expiry_date"), "Expiry date")
+    if made and expires and expires < made:
+        raise HTTPException(status_code=400, detail="Expiry date cannot be before the manufacturing date")
+    return cleaned
+
+
 @app.post("/api/inventory")
 def create_product(request: Request, product: ProductCreate):
+    product = ProductCreate(**_clean_product(product.dict()))
     with get_session() as session:
         barcode = product.barcode.strip() if product.barcode else ""
         if not barcode:
@@ -2799,7 +3041,7 @@ def create_product(request: Request, product: ProductCreate):
             category=product.category,
             cost_price=product.cost_price,
             selling_price=product.selling_price,
-            profit_percentage=product.profit_percentage,
+            profit_percentage=_profit_percentage(product.cost_price, product.selling_price),
             current_stock=product.current_stock,
             min_stock_level=product.min_stock_level,
             reorder_point=product.reorder_point,
@@ -2854,15 +3096,21 @@ def update_product(request: Request, product_id: int, product_update: ProductUpd
         if not product:
             raise HTTPException(status_code=404, detail="Product not found")
 
-        update_data = product_update.dict(exclude_unset=True)
+        update_data = _clean_product(
+            {k: v for k, v in product_update.dict(exclude_unset=True).items() if v is not None or k == "min_selling_price"}
+        )
 
         batch_number = update_data.pop("batch_number", None)
         manufacturing_date = update_data.pop("manufacturing_date", None)
         expiry_date = update_data.pop("expiry_date", None)
 
+        previous_stock = product.current_stock
         for field, value in update_data.items():
-            if value is not None:
-                setattr(product, field, value)
+            setattr(product, field, value)
+        product.profit_percentage = _profit_percentage(product.cost_price, product.selling_price)
+        stock_change = product.current_stock - previous_stock
+        if stock_change and product.current_stock < 0:
+            raise HTTPException(status_code=400, detail="Stock cannot be negative")
 
         if (
             product.bargain_enabled
@@ -2916,12 +3164,21 @@ def update_product(request: Request, product_id: int, product_update: ProductUpd
             else:
                 product.state = None
 
+        actor, actor_id = _request_actor(request, session)
+        if stock_change:
+            # The product form is how shops restock, so keep a movement record.
+            session.add(InventoryTransaction(
+                product_id=product.id,
+                quantity_changed=stock_change,
+                type="restock" if stock_change > 0 else "adjustment",
+                user_id=actor_id or 1,
+            ))
+
         product.updated_at = datetime.utcnow()
         session.add(product)
         session.commit()
         session.refresh(product)
 
-        actor, actor_id = _request_actor(request, session)
         log_activity(actor, actor_id, "UPDATE_PRODUCT", f"Updated product '{product.name}'")
         return _product_to_dict(product, session)
 
@@ -2964,15 +3221,19 @@ def adjust_stock(request: Request, product_id: int, adjustment: StockAdjustmentR
         if not product:
             raise HTTPException(status_code=404, detail="Product not found")
 
+        if adjustment.type not in ("restock", "damage", "adjustment"):
+            raise HTTPException(status_code=400, detail="Invalid stock adjustment type")
+        if product.current_stock + adjustment.quantity_change < 0:
+            raise HTTPException(status_code=400, detail=f"Only {product.current_stock} item(s) in stock")
+
         product.current_stock += adjustment.quantity_change
         product.updated_at = datetime.utcnow()
 
-        user = session.exec(select(User)).first()
         transaction = InventoryTransaction(
             product_id=product_id,
             quantity_changed=adjustment.quantity_change,
             type=adjustment.type,
-            user_id=user.id if user else 1,
+            user_id=_request_actor(request, session)[1] or 1,
         )
 
         session.add(product)
@@ -2997,8 +3258,43 @@ def adjust_stock(request: Request, product_id: int, adjustment: StockAdjustmentR
 # ---------------------------------------------------------------------------
 
 def _get_db_file_path() -> str:
-    from database import get_data_directory
-    return str(get_data_directory() / "store_data.db")
+    return str(engine.url.database)
+
+
+def _copy_sqlite_db(src: str, dest: str) -> None:
+    """Copy a live SQLite file consistently (safe while the app is writing)."""
+    import sqlite3
+
+    source = sqlite3.connect(src)
+    try:
+        target = sqlite3.connect(dest)
+        try:
+            source.backup(target)
+        finally:
+            target.close()
+    finally:
+        source.close()
+
+
+def _validate_store_db(path: str) -> None:
+    """Raise HTTP 400 unless `path` is a healthy Venda database."""
+    import sqlite3
+
+    try:
+        conn = sqlite3.connect(path)
+        try:
+            healthy = conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+            tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            required = {"user", "product", "sale", "saleitem", "inventorytransaction"}
+            has_users = required <= tables and conn.execute('SELECT COUNT(*) FROM "user"').fetchone()[0] > 0
+        finally:
+            conn.close()
+    except sqlite3.DatabaseError:
+        raise HTTPException(status_code=400, detail="This file is not a valid database backup")
+    if not healthy:
+        raise HTTPException(status_code=400, detail="This database backup is corrupted")
+    if not has_users:
+        raise HTTPException(status_code=400, detail="This file is not a store database backup")
 
 
 @app.get("/api/admin/export-db")
@@ -3007,39 +3303,46 @@ def export_database():
     if not os.path.exists(db_path):
         raise HTTPException(status_code=404, detail="Database file not found")
 
-    def iter_file():
-        with open(db_path, "rb") as f:
-            yield from f
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        snapshot = os.path.join(tmp_dir, "export.db")
+        _copy_sqlite_db(db_path, snapshot)
+        with open(snapshot, "rb") as f:
+            content = f.read()
 
-    return StreamingResponse(
-        iter_file(),
+    return Response(
+        content=content,
         media_type="application/octet-stream",
         headers={"Content-Disposition": "attachment; filename=store_data_backup.db"},
     )
 
 
 @app.post("/api/admin/import-db")
-async def import_database(request: Request, file: UploadFile = File(...)):
+def import_database(request: Request, file: UploadFile = File(...)):
     db_path = _get_db_file_path()
     backup_path = db_path + ".pre_import_backup"
-    if os.path.exists(db_path):
-        shutil.copy2(db_path, backup_path)
-    try:
-        content = await file.read()
-        with open(db_path, "wb") as f:
-            f.write(content)
-    except Exception as e:
-        if os.path.exists(backup_path):
-            shutil.copy2(backup_path, db_path)
-        raise HTTPException(status_code=500, detail=f"Import failed: {str(e)}")
 
-    try:
-        with get_session() as session:
-            actor, actor_id = _request_actor(request, session)
-        log_activity(actor, actor_id, "IMPORT_DB", "Database file imported (replaces current database)")
-    except Exception:
-        log_activity("system", None, "IMPORT_DB", "Database file imported (replaces current database)")
-    return {"message": "Database imported successfully. Please restart the server."}
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        upload_path = os.path.join(tmp_dir, "import.db")
+        with open(upload_path, "wb") as f:
+            shutil.copyfileobj(file.file, f)
+
+        # Never touch the live database until the upload is known to be good.
+        _validate_store_db(upload_path)
+        _copy_sqlite_db(db_path, backup_path)
+        try:
+            engine.dispose()
+            _copy_sqlite_db(upload_path, db_path)
+            # Older backups may lack newer tables/columns.
+            startup_event()
+        except Exception as e:
+            engine.dispose()
+            _copy_sqlite_db(backup_path, db_path)
+            raise HTTPException(status_code=500, detail=f"Import failed, previous data restored: {e}")
+
+    with get_session() as session:
+        actor, actor_id = _request_actor(request, session)
+    log_activity(actor, actor_id, "IMPORT_DB", "Database file imported (replaces current database)")
+    return {"message": "Database imported successfully."}
 
 
 @app.api_route("/api/admin/backup-db", methods=["GET", "POST"])
@@ -3051,7 +3354,7 @@ def backup_database(request: Request):
     timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
     backup_filename = f"store_data_{timestamp}.db"
     backup_path = os.path.join(os.path.dirname(db_path), backup_filename)
-    shutil.copy2(db_path, backup_path)
+    _copy_sqlite_db(db_path, backup_path)
 
     with get_session() as session:
         actor, actor_id = _request_actor(request, session)
@@ -3071,112 +3374,89 @@ def backup_database(request: Request):
 # ---------------------------------------------------------------------------
 # Data reset endpoints (admin only)
 # ---------------------------------------------------------------------------
+# These use bulk DELETEs, children first. Deleting through the ORM makes
+# SQLAlchemy NULL-out the NOT NULL foreign keys of any child it still knows
+# about. Rows must not be left orphaned either: SQLite reuses freed ids, so an
+# old store credit or borrow card would attach itself to a new product or sale.
 
 @app.post("/api/admin/reset-db")
 def reset_database(request: Request):
     with get_session() as session:
-        sale_items = session.exec(select(SaleItem)).all()
-        for obj in sale_items:
-            session.delete(obj)
+        products = len(session.exec(select(Product.id)).all())
+        sales = len(session.exec(select(Sale.id)).all())
+        users = len(session.exec(select(User.id).where(User.username != "admin")).all())
 
-        sales = session.exec(select(Sale)).all()
-        for obj in sales:
-            session.delete(obj)
-
-        transactions = session.exec(select(InventoryTransaction)).all()
-        for obj in transactions:
-            session.delete(obj)
-
-        batches = session.exec(select(Batch)).all()
-        for obj in batches:
-            session.delete(obj)
-
-        products = session.exec(select(Product)).all()
-        for obj in products:
-            session.delete(obj)
-
-        user_sessions = session.exec(select(UserSession)).all()
-        for obj in user_sessions:
-            session.delete(obj)
-
-        users = session.exec(select(User)).all()
-        deleted_users = 0
-        for obj in users:
-            if obj.username == "admin":
-                continue
-            session.delete(obj)
-            deleted_users += 1
-
+        for model in (
+            PaymentTransaction, StoreCredit, BorrowCardItem, BorrowCard, LendingAccount,
+            SaleItem, Sale, InventoryTransaction, Batch, Product, FinancialEntry,
+        ):
+            session.exec(delete(model))
+        # The administrator doing the reset stays signed in.
+        session.exec(delete(UserSession).where(UserSession.id != request.state.caller["session_id"]))
+        # The activity log is kept as an audit trail, without links to deleted users.
+        session.execute(text(
+            "UPDATE activitylog SET user_id = NULL "
+            "WHERE user_id IN (SELECT id FROM user WHERE username != 'admin')"
+        ))
+        session.exec(delete(User).where(User.username != "admin"))
         session.commit()
 
         actor, actor_id = _request_actor(request, session)
-        log_activity(actor, actor_id, "RESET_DB", f"Full database reset (products: {len(products)}, sales: {len(sales)}, users: {deleted_users})")
+        log_activity(actor, actor_id, "RESET_DB", f"Full database reset (products: {products}, sales: {sales}, users: {users})")
 
         return {
             "message": "Database reset complete. All data deleted except the admin account.",
-            "deleted": {
-                "products": len(products),
-                "sales": len(sales),
-                "users": deleted_users,
-            },
+            "deleted": {"products": products, "sales": sales, "users": users},
         }
 
 
 @app.post("/api/admin/reset-products")
 def reset_products(request: Request):
+    """Delete all products and every row that cannot exist without one.
+
+    Sale totals and lending balances are kept; only their product lines go.
+    """
     with get_session() as session:
-        transactions = session.exec(select(InventoryTransaction)).all()
-        for obj in transactions:
-            session.delete(obj)
-
-        batches = session.exec(select(Batch)).all()
-        for obj in batches:
-            session.delete(obj)
-
-        products = session.exec(select(Product)).all()
-        for obj in products:
-            session.delete(obj)
-
+        products = len(session.exec(select(Product.id)).all())
+        for model in (StoreCredit, BorrowCardItem, SaleItem, InventoryTransaction, Batch, Product):
+            session.exec(delete(model))
         session.commit()
 
         actor, actor_id = _request_actor(request, session)
-        log_activity(actor, actor_id, "RESET_PRODUCTS", f"Reset products (deleted: {len(products)})")
+        log_activity(actor, actor_id, "RESET_PRODUCTS", f"Reset products (deleted: {products})")
 
         return {
             "message": "All products, batches, and inventory history deleted.",
-            "deleted": {"products": len(products)},
+            "deleted": {"products": products},
         }
 
 
 @app.post("/api/admin/reset-sales")
 def reset_sales(request: Request):
     with get_session() as session:
-        sale_items = session.exec(select(SaleItem)).all()
-        for obj in sale_items:
-            product = session.get(Product, obj.product_id)
+        for item in session.exec(select(SaleItem)).all():
+            product = session.get(Product, item.product_id)
             if product:
-                product.current_stock += obj.quantity
+                # Refund lines (negative price) already put their stock back.
+                product.current_stock += -item.quantity if item.unit_price < 0 else item.quantity
                 session.add(product)
-            session.delete(obj)
+        session.flush()
 
-        sales = session.exec(select(Sale)).all()
-        for obj in sales:
-            session.delete(obj)
-
-        sale_transactions = session.exec(
-            select(InventoryTransaction).where(InventoryTransaction.type == "sale")
-        ).all()
-        for obj in sale_transactions:
-            session.delete(obj)
-
+        sales = len(session.exec(select(Sale.id)).all())
+        # Store credits come from refunds of the sales being deleted.
+        session.exec(delete(StoreCredit))
+        session.exec(delete(PaymentTransaction).where(PaymentTransaction.sale_id != None))  # noqa: E711
+        session.exec(delete(SaleItem))
+        session.exec(delete(Sale))
+        session.exec(delete(InventoryTransaction).where(InventoryTransaction.type.in_(["sale", "refund"])))
         session.commit()
 
         actor, actor_id = _request_actor(request, session)
-        log_activity(actor, actor_id, "RESET_SALES", f"Reset sales (deleted: {len(sales)})")
+        log_activity(actor, actor_id, "RESET_SALES", f"Reset sales (deleted: {sales})")
 
         return {
             "message": "All sales records deleted and stock restored.",
-            "deleted": {"sales": len(sales)},
+            "deleted": {"sales": sales},
         }
 
 
@@ -3217,8 +3497,12 @@ def export_sales():
                     "sku": product.barcode if product else "",
                     "name": product.name if product else "",
                     "unit_price": item.unit_price,
+                    "unit_cost": item.unit_cost,
                     "quantity": item.quantity,
                     "total_price": round(item.unit_price * item.quantity, 2),
+                    "is_bulk": bool(item.is_bulk),
+                    "bulk_units": item.bulk_units or 0,
+                    "bulk_quantity": item.bulk_quantity or 0,
                 })
             data.append({
                 "invoice_number": sale.invoice_number,
@@ -3243,15 +3527,22 @@ def _parse_bool(value) -> bool:
     return str(value or "").strip().lower() in ("1", "true", "yes", "on")
 
 
-@app.post("/api/admin/import-products")
-async def import_products(request: Request, file: UploadFile = File(...)):
-    content = await file.read()
+def _parse_import_list(content: bytes, key: str) -> list:
+    """Read an uploaded JSON export: either a list or {key: [...]}."""
     try:
         data = json.loads(content)
-        if isinstance(data, dict):
-            data = data.get("products", data)
-    except Exception:
+    except ValueError:
         raise HTTPException(status_code=400, detail="Invalid JSON file")
+    if isinstance(data, dict):
+        data = data.get(key)
+    if not isinstance(data, list):
+        raise HTTPException(status_code=400, detail=f"This file does not contain a list of {key}")
+    return data
+
+
+@app.post("/api/admin/import-products")
+def import_products(request: Request, file: UploadFile = File(...)):
+    data = _parse_import_list(file.file.read(), "products")
 
     created = 0
     skipped = 0
@@ -3262,7 +3553,7 @@ async def import_products(request: Request, file: UploadFile = File(...)):
                 skipped += 1
                 continue
 
-            barcode = str(item.get("barcode", "")).strip()
+            barcode = str(item.get("barcode") or "").strip()
             if not barcode:
                 skipped += 1
                 continue
@@ -3273,46 +3564,61 @@ async def import_products(request: Request, file: UploadFile = File(...)):
                 continue
 
             try:
-                cost_price = float(item.get("cost_price") or 0)
-                selling_price = float(item.get("selling_price") or 0)
-                profit_percentage = float(item.get("profit_percentage") or 0)
-                current_stock = int(item.get("current_stock") or 0)
-                min_stock_level = int(item.get("min_stock_level") or 0)
-                reorder_point = int(item.get("reorder_point") or 0)
+                numbers = {
+                    key: cast(item.get(key) or 0)
+                    for key, cast in {
+                        "cost_price": float,
+                        "selling_price": float,
+                        "profit_percentage": float,
+                        "current_stock": int,
+                        "min_stock_level": int,
+                        "reorder_point": int,
+                        "credit_discount_percentage": float,
+                        "credit_duration_days": int,
+                        "bulk_quantity": int,
+                        "bulk_price": float,
+                    }.items()
+                }
+                min_price = item.get("min_selling_price")
+                min_price = float(min_price) if min_price not in (None, "") else None
             except (ValueError, TypeError):
                 skipped += 1
                 continue
+
+            steps = item.get("bargain_steps") or []
+            if not isinstance(steps, list):
+                steps = str(steps).split(",")
 
             product = Product(
                 barcode=barcode,
                 name=str(item.get("name") or "Unnamed Product").strip() or "Unnamed Product",
                 description=item.get("description"),
                 category=str(item.get("category") or "General"),
-                cost_price=cost_price,
-                selling_price=selling_price,
-                profit_percentage=profit_percentage,
-                current_stock=current_stock,
-                min_stock_level=min_stock_level,
-                reorder_point=reorder_point,
                 supplier=item.get("supplier"),
                 supplier_email=item.get("supplier_email"),
                 supplier_phone=item.get("supplier_phone"),
                 warehouse_location=item.get("warehouse_location"),
                 is_batch_tracked=_parse_bool(item.get("is_batch_tracked")),
                 bargain_enabled=_parse_bool(item.get("bargain_enabled")),
-                min_selling_price=item.get("min_selling_price"),
-                bargain_steps=",".join(str(s) for s in (item.get("bargain_steps") or [])),
+                min_selling_price=min_price,
+                bargain_steps=",".join(str(s).strip() for s in steps if str(s).strip()),
+                refundable=_parse_bool(item.get("refundable")),
+                bulk_enabled=_parse_bool(item.get("bulk_enabled")),
+                **numbers,
             )
             session.add(product)
             session.flush()
             created += 1
 
             if product.is_batch_tracked and item.get("batch_number"):
+                batch_number = str(item["batch_number"]).strip()
+                if session.exec(select(Batch).where(Batch.batch_number == batch_number)).first():
+                    batch_number = make_unique_batch_number(session)
                 batch = Batch(
-                    batch_number=str(item.get("batch_number")),
+                    batch_number=batch_number,
                     product_id=product.id,
-                    manufacturing_date=item.get("manufacturing_date"),
-                    expiry_date=item.get("expiry_date"),
+                    manufacturing_date=item.get("manufacturing_date") or None,
+                    expiry_date=item.get("expiry_date") or None,
                 )
                 session.add(batch)
                 session.flush()
@@ -3330,25 +3636,23 @@ async def import_products(request: Request, file: UploadFile = File(...)):
 
 
 @app.post("/api/admin/import-sales")
-async def import_sales(request: Request, file: UploadFile = File(...)):
-    content = await file.read()
-    try:
-        data = json.loads(content)
-        if isinstance(data, dict):
-            data = data.get("sales", data)
-    except Exception:
-        raise HTTPException(status_code=400, detail="Invalid JSON file")
+def import_sales(request: Request, file: UploadFile = File(...)):
+    data = _parse_import_list(file.file.read(), "sales")
 
     created = 0
     skipped = 0
+    items_skipped = 0
 
     with get_session() as session:
+        user_ids = {u.username: u.id for u in session.exec(select(User)).all()}
+        fallback_user = _request_actor(request, session)[1] or user_ids.get("admin") or 1
+
         for sale_data in data:
             if not isinstance(sale_data, dict):
                 skipped += 1
                 continue
 
-            invoice = str(sale_data.get("invoice_number", "")).strip()
+            invoice = str(sale_data.get("invoice_number") or "").strip()
             if not invoice:
                 skipped += 1
                 continue
@@ -3360,24 +3664,28 @@ async def import_sales(request: Request, file: UploadFile = File(...)):
 
             try:
                 total_amount = float(sale_data.get("total_amount") or 0)
-                payment_method = str(sale_data.get("payment_method") or "Cash")
-                cashier_id = int(sale_data.get("cashier_id") or 1)
             except (ValueError, TypeError):
                 skipped += 1
                 continue
 
-            timestamp = None
+            # User ids differ between databases, so match the cashier by name first.
+            cashier_id = user_ids.get(str(sale_data.get("cashier_name") or ""))
+            if cashier_id is None:
+                raw_id = sale_data.get("cashier_id")
+                cashier_id = raw_id if raw_id in user_ids.values() else fallback_user
+
+            timestamp = datetime.utcnow()
             ts = sale_data.get("timestamp")
             if ts:
                 try:
                     timestamp = datetime.fromisoformat(str(ts).replace("Z", "+00:00")).replace(tzinfo=None)
-                except Exception:
-                    timestamp = None
+                except ValueError:
+                    pass
 
             sale = Sale(
                 invoice_number=invoice,
                 total_amount=total_amount,
-                payment_method=payment_method,
+                payment_method=str(sale_data.get("payment_method") or "Cash"),
                 cashier_id=cashier_id,
                 timestamp=timestamp,
             )
@@ -3387,26 +3695,26 @@ async def import_sales(request: Request, file: UploadFile = File(...)):
 
             for item_data in sale_data.get("items") or []:
                 if not isinstance(item_data, dict):
+                    items_skipped += 1
                     continue
 
                 product = None
                 sku = str(item_data.get("sku") or "").strip()
-                if sku:
-                    product = session.exec(select(Product).where(Product.barcode == sku)).first()
-                if not product and item_data.get("product_id"):
-                    try:
-                        product = session.get(Product, int(item_data["product_id"]))
-                    except (ValueError, TypeError):
-                        product = None
-                if not product:
-                    continue
-
                 try:
+                    if sku:
+                        product = session.exec(select(Product).where(Product.barcode == sku)).first()
+                    elif item_data.get("product_id"):
+                        product = session.get(Product, int(item_data["product_id"]))
                     quantity = int(item_data.get("quantity") or 0)
                     unit_price = float(item_data.get("unit_price") or 0)
+                    unit_cost = item_data.get("unit_cost")
+                    unit_cost = float(unit_cost) if unit_cost is not None else None
+                    bulk_units = int(item_data.get("bulk_units") or 0)
+                    bulk_quantity = int(item_data.get("bulk_quantity") or 0)
                 except (ValueError, TypeError):
-                    continue
-                if quantity <= 0:
+                    product = None
+                if not product or quantity <= 0:
+                    items_skipped += 1
                     continue
 
                 session.add(SaleItem(
@@ -3414,24 +3722,546 @@ async def import_sales(request: Request, file: UploadFile = File(...)):
                     product_id=product.id,
                     quantity=quantity,
                     unit_price=unit_price,
+                    unit_cost=unit_cost,
+                    is_bulk=_parse_bool(item_data.get("is_bulk")),
+                    bulk_units=bulk_units,
+                    bulk_quantity=bulk_quantity,
                 ))
 
-                product.current_stock = max(0, product.current_stock - quantity)
-                session.add(product)
+                # A product added after this sale took place (e.g. restored from
+                # a product export) already has the sale reflected in its stock.
+                if product.created_at and product.created_at > timestamp:
+                    continue
 
+                is_refund = unit_price < 0
+                change = quantity if is_refund else -quantity
+                product.current_stock = max(0, product.current_stock + change)
+                session.add(product)
                 session.add(InventoryTransaction(
                     product_id=product.id,
-                    quantity_changed=-quantity,
-                    type="sale",
+                    quantity_changed=change,
+                    type="refund" if is_refund else "sale",
                     user_id=cashier_id,
+                    timestamp=timestamp,
                 ))
 
         session.commit()
 
     with get_session() as session:
         actor, actor_id = _request_actor(request, session)
-    log_activity(actor, actor_id, "IMPORT_SALES", f"Imported {created} sales, skipped {skipped}")
-    return {"message": f"Imported {created} sales, skipped {skipped}.", "created": created, "skipped": skipped}
+    message = f"Imported {created} sales, skipped {skipped}."
+    if items_skipped:
+        message += f" {items_skipped} sale lines were ignored because their product does not exist."
+    log_activity(actor, actor_id, "IMPORT_SALES", message)
+    return {"message": message, "created": created, "skipped": skipped, "items_skipped": items_skipped}
+
+
+# ---------------------------------------------------------------------------
+# Financial reports
+# ---------------------------------------------------------------------------
+# Revenue follows the rest of the app: every Sale row counts, refunds are
+# negative rows, and credit / layaway sales are recognised once fully paid.
+# Until then the goods stay on the balance sheet at cost and the money received
+# is owed to the customer. Money the POS cannot see (rent, capital, loans,
+# supplier payments...) comes from FinancialEntry rows typed in by a manager.
+
+# entry type -> effect on cash
+FINANCE_ENTRY_TYPES = {
+    "expense": -1,
+    "other_income": 1,
+    "stock_purchase": -1,
+    "supplier_credit": 0,
+    "supplier_payment": -1,
+    "fixed_asset": -1,
+    "capital": 1,
+    "drawings": -1,
+    "loan_received": 1,
+    "loan_repayment": -1,
+}
+
+SALE_KINDS = {
+    "Refund": "refunds",
+    "Store Credit": "credits_claimed",
+    "Store Credit Cancelled": "credits_cancelled",
+    "Sales Credit": "credit_sales",
+    "Layaway": "layaway_sales",
+}
+
+
+class FinancialEntryCreate(BaseModel):
+    entry_type: str
+    amount: float
+    category: str = ""
+    description: str = ""
+    entry_date: str = ""
+
+
+def _require_finance_role(request: Request, session) -> tuple[str, int]:
+    actor, actor_id = _request_actor(request, session)
+    user = session.get(User, actor_id) if actor_id else None
+    if not user or user.disabled or user.role not in ("admin", "manager1", "manager2"):
+        raise HTTPException(status_code=403, detail="Only administrators and managers can access financial reports")
+    return actor, actor_id
+
+
+def _parse_report_date(value: str):
+    if not value:
+        return None
+    try:
+        return datetime.strptime(value, "%Y-%m-%d").date()
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Dates must use the YYYY-MM-DD format")
+
+
+def _round_money(value):
+    """Round every float in a nested report structure."""
+    if isinstance(value, float):
+        return round(value, 2) + 0.0
+    if isinstance(value, dict):
+        return {k: _round_money(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_round_money(v) for v in value]
+    return value
+
+
+def _in_range(day, start, end) -> bool:
+    return (start is None or day >= start) and (end is None or day <= end)
+
+
+@app.get("/api/finance/entries")
+def list_financial_entries(request: Request, start: str = "", end: str = ""):
+    start_date, end_date = _parse_report_date(start), _parse_report_date(end)
+    with get_session() as session:
+        _require_finance_role(request, session)
+        query = select(FinancialEntry)
+        if start_date:
+            query = query.where(FinancialEntry.entry_date >= start_date)
+        if end_date:
+            query = query.where(FinancialEntry.entry_date <= end_date)
+        rows = session.exec(query.order_by(FinancialEntry.entry_date.desc(), FinancialEntry.id.desc())).all()
+        return [
+            {
+                "id": e.id,
+                "entry_type": e.entry_type,
+                "category": e.category,
+                "description": e.description or "",
+                "amount": e.amount,
+                "entry_date": e.entry_date.isoformat(),
+                "created_by": e.created_by,
+            }
+            for e in rows
+        ]
+
+
+@app.post("/api/finance/entries")
+def create_financial_entry(request: Request, body: FinancialEntryCreate):
+    if body.entry_type not in FINANCE_ENTRY_TYPES:
+        raise HTTPException(status_code=400, detail="Invalid entry type")
+    if not math.isfinite(body.amount) or body.amount <= 0:
+        raise HTTPException(status_code=400, detail="Amount must be greater than zero")
+    today = datetime.utcnow().date()
+    entry_date = _parse_report_date(body.entry_date) or today
+    # One day of slack: the user's local date can be ahead of UTC.
+    if entry_date > today + timedelta(days=1):
+        raise HTTPException(status_code=400, detail="The date cannot be in the future")
+
+    with get_session() as session:
+        actor, actor_id = _require_finance_role(request, session)
+        entry = FinancialEntry(
+            entry_type=body.entry_type,
+            category=body.category.strip() or "General",
+            description=body.description.strip() or None,
+            amount=round(body.amount, 2),
+            entry_date=entry_date,
+            created_by=actor,
+        )
+        session.add(entry)
+        session.commit()
+        session.refresh(entry)
+        log_activity(actor, actor_id, "CREATE_FINANCIAL_ENTRY",
+                     f"Recorded {entry.entry_type} of {entry.amount:.2f} ({entry.category}) dated {entry.entry_date}")
+        return {"id": entry.id, "message": "Entry recorded"}
+
+
+@app.delete("/api/finance/entries/{entry_id}")
+def delete_financial_entry(request: Request, entry_id: int):
+    with get_session() as session:
+        actor, actor_id = _require_finance_role(request, session)
+        entry = session.get(FinancialEntry, entry_id)
+        if not entry:
+            raise HTTPException(status_code=404, detail="Entry not found")
+        details = f"Deleted {entry.entry_type} of {entry.amount:.2f} ({entry.category}) dated {entry.entry_date}"
+        session.delete(entry)
+        session.commit()
+        log_activity(actor, actor_id, "DELETE_FINANCIAL_ENTRY", details)
+        return {"message": "Entry deleted"}
+
+
+def _income_statement(sales, lines, losses, entries, start=None, end=None) -> dict:
+    revenue = {k: 0.0 for k in (
+        "direct_sales", "credit_sales", "layaway_sales", "refunds", "credits_claimed", "credits_cancelled",
+    )}
+    transactions = 0
+    for sale in sales:
+        if not _in_range(sale.timestamp.date(), start, end):
+            continue
+        kind = SALE_KINDS.get(sale.payment_method, "direct_sales")
+        revenue[kind] += sale.total_amount
+        if kind in ("direct_sales", "credit_sales", "layaway_sales"):
+            transactions += 1
+
+    cogs = sum(l["cost"] for l in lines if _in_range(l["date"], start, end))
+    inventory_losses = sum(l["cost"] for l in losses if _in_range(l["date"], start, end))
+    expenses: dict[str, float] = {}
+    other_income = 0.0
+    for e in entries:
+        if not _in_range(e.entry_date, start, end):
+            continue
+        if e.entry_type == "expense":
+            expenses[e.category] = expenses.get(e.category, 0.0) + e.amount
+        elif e.entry_type == "other_income":
+            other_income += e.amount
+
+    gross_sales = revenue["direct_sales"] + revenue["credit_sales"] + revenue["layaway_sales"]
+    net_revenue = sum(revenue.values())
+    gross_profit = net_revenue - cogs
+    total_expenses = sum(expenses.values())
+    operating_profit = gross_profit - inventory_losses - total_expenses
+    net_profit = operating_profit + other_income
+    return {
+        **revenue,
+        "gross_sales": gross_sales,
+        "net_revenue": net_revenue,
+        "cogs": cogs,
+        "gross_profit": gross_profit,
+        "inventory_losses": inventory_losses,
+        "expenses": [
+            {"category": c, "amount": a} for c, a in sorted(expenses.items(), key=lambda x: -x[1])
+        ],
+        "total_expenses": total_expenses,
+        "operating_profit": operating_profit,
+        "other_income": other_income,
+        "net_profit": net_profit,
+        "gross_margin": (gross_profit / net_revenue * 100) if net_revenue > 0 else None,
+        "net_margin": (net_profit / net_revenue * 100) if net_revenue > 0 else None,
+        "transactions": transactions,
+        "average_sale": (gross_sales / transactions) if transactions else 0.0,
+    }
+
+
+def _cash_flows(sales, cards, entries, start=None, end=None) -> dict:
+    flows = {"sales_receipts": 0.0, "lending_receipts": 0.0, **{t: 0.0 for t in FINANCE_ENTRY_TYPES if FINANCE_ENTRY_TYPES[t]}}
+    by_method: dict[str, float] = {}
+    for sale in sales:
+        kind = SALE_KINDS.get(sale.payment_method, "direct_sales")
+        # Refunds are paid in store credit, so neither they nor claims move cash.
+        if kind in ("refunds", "credits_claimed", "credits_cancelled"):
+            continue
+        if not _in_range(sale.timestamp.date(), start, end):
+            continue
+        flows["sales_receipts" if kind == "direct_sales" else "lending_receipts"] += sale.total_amount
+        by_method[sale.payment_method] = by_method.get(sale.payment_method, 0.0) + sale.total_amount
+    for card in cards:
+        # Paid cards are already counted through their Sale row. Individual
+        # payment dates are not stored, so the card's start date is used.
+        if card.status == "paid" or not card.amount_paid:
+            continue
+        if _in_range((card.start_date or card.created_at).date(), start, end):
+            flows["lending_receipts"] += card.amount_paid
+            by_method["Lending payments"] = by_method.get("Lending payments", 0.0) + card.amount_paid
+    for e in entries:
+        sign = FINANCE_ENTRY_TYPES.get(e.entry_type, 0)
+        if sign and _in_range(e.entry_date, start, end):
+            flows[e.entry_type] += sign * e.amount
+
+    operating = sum(flows[k] for k in (
+        "sales_receipts", "lending_receipts", "other_income", "expense", "stock_purchase", "supplier_payment"))
+    investing = flows["fixed_asset"]
+    financing = sum(flows[k] for k in ("capital", "drawings", "loan_received", "loan_repayment"))
+    return {
+        **flows,
+        "operating": operating,
+        "investing": investing,
+        "financing": financing,
+        "net_change": operating + investing + financing,
+        "by_method": [{"method": m, "amount": a} for m, a in sorted(by_method.items(), key=lambda x: -x[1])],
+    }
+
+
+@app.get("/api/finance/report")
+def finance_report(request: Request, start: str = "", end: str = ""):
+    """Income statement and cash flow for a period, plus today's balance sheet."""
+    start_date, end_date = _parse_report_date(start), _parse_report_date(end)
+    if start_date and end_date and start_date > end_date:
+        raise HTTPException(status_code=400, detail="The start date must be before the end date")
+    today = datetime.utcnow().date()
+
+    with get_session() as session:
+        _require_finance_role(request, session)
+
+        products = {p.id: p for p in session.exec(select(Product)).all()}
+        batches = {b.id: b for b in session.exec(select(Batch)).all()}
+        sales = session.exec(select(Sale)).all()
+        sales_by_id = {s.id: s for s in sales}
+        items = session.exec(select(SaleItem)).all()
+        entries = session.exec(select(FinancialEntry)).all()
+        cards = session.exec(select(BorrowCard)).all()
+        credits = session.exec(select(StoreCredit)).all()
+        borrowers = {a.id: a.full_name for a in session.exec(select(LendingAccount)).all()}
+        card_items = session.exec(select(BorrowCardItem)).all()
+        damages = session.exec(select(InventoryTransaction).where(InventoryTransaction.type == "damage")).all()
+
+        # --- Normalised sale lines: refunds carry negative quantity/revenue/cost ---
+        lines = []
+        estimated_costs = 0
+        sales_with_items = set()
+        last_sold = {}
+        for it in items:
+            sale = sales_by_id.get(it.sale_id)
+            if not sale:
+                continue
+            sales_with_items.add(sale.id)
+            product = products.get(it.product_id)
+            is_refund = it.unit_price < 0
+            sign = -1 if is_refund else 1
+            day = sale.timestamp.date()
+            if it.unit_cost is None and _in_range(day, start_date, end_date):
+                estimated_costs += 1
+            unit_cost = it.unit_cost if it.unit_cost is not None else (product.cost_price if product else 0.0)
+            lines.append({
+                "date": day,
+                "product_id": it.product_id,
+                "name": product.name if product else "Unknown Product",
+                "category": product.category if product else "Unknown",
+                "quantity": sign * it.quantity,
+                # A refund is worth its (possibly discounted) credit, not the full price.
+                "revenue": float(sale.total_amount if is_refund else it.unit_price * it.quantity),
+                "cost": float(sign * it.quantity * unit_cost),
+            })
+            if not is_refund:
+                last_sold[it.product_id] = max(day, last_sold.get(it.product_id, day))
+
+        losses = [
+            {"date": t.timestamp.date(), "cost": float(-t.quantity_changed * products[t.product_id].cost_price)}
+            for t in damages if t.product_id in products
+        ]
+
+        # --- Period statements ---
+        income = _income_statement(sales, lines, losses, entries, start_date, end_date)
+        previous = None
+        if start_date and end_date:
+            length = (end_date - start_date).days + 1
+            prev_start, prev_end = start_date - timedelta(days=length), start_date - timedelta(days=1)
+            previous = _income_statement(sales, lines, losses, entries, prev_start, prev_end)
+            previous["start"], previous["end"] = prev_start.isoformat(), prev_end.isoformat()
+
+        cash = _cash_flows(sales, cards, entries, start_date, end_date)
+        cash["opening"] = (
+            _cash_flows(sales, cards, entries, None, start_date - timedelta(days=1))["net_change"] if start_date else 0.0
+        )
+        cash["closing"] = cash["opening"] + cash["net_change"]
+
+        # --- Profitability breakdowns ---
+        categories: dict[str, dict] = {}
+        by_product: dict[int, dict] = {}
+        for l in lines:
+            if not _in_range(l["date"], start_date, end_date):
+                continue
+            for bucket, key, name in ((categories, l["category"], l["category"]), (by_product, l["product_id"], l["name"])):
+                row = bucket.setdefault(key, {"name": name, "quantity": 0, "revenue": 0.0, "cost": 0.0})
+                row["quantity"] += l["quantity"]
+                row["revenue"] += l["revenue"]
+                row["cost"] += l["cost"]
+        for row in [*categories.values(), *by_product.values()]:
+            row["profit"] = row["revenue"] - row["cost"]
+            row["margin"] = (row["profit"] / row["revenue"] * 100) if row["revenue"] > 0 else None
+
+        months = sorted(
+            {s.timestamp.strftime("%Y-%m") for s in sales if _in_range(s.timestamp.date(), start_date, end_date)}
+            | {e.entry_date.strftime("%Y-%m") for e in entries
+               if e.entry_type in ("expense", "other_income") and _in_range(e.entry_date, start_date, end_date)}
+            | {l["date"].strftime("%Y-%m") for l in losses if _in_range(l["date"], start_date, end_date)}
+        )
+        monthly = []
+        for month in months:
+            first = datetime.strptime(month, "%Y-%m").date()
+            last = (first + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+            m = _income_statement(
+                sales, lines, losses, entries,
+                max(first, start_date) if start_date else first,
+                min(last, end_date) if end_date else last,
+            )
+            monthly.append({"month": month, **{k: m[k] for k in (
+                "net_revenue", "cogs", "gross_profit", "inventory_losses", "total_expenses", "other_income", "net_profit")}})
+
+        # --- Inventory position (today) ---
+        inventory: dict[str, dict] = {}
+        expired_value = slow_value = 0.0
+        slow_cutoff = today - timedelta(days=90)
+        for p in products.values():
+            cost_value = float(p.current_stock * p.cost_price)
+            row = inventory.setdefault(p.category, {"name": p.category, "products": 0, "units": 0, "cost_value": 0.0, "retail_value": 0.0})
+            row["products"] += 1
+            row["units"] += p.current_stock
+            row["cost_value"] += cost_value
+            row["retail_value"] += float(p.current_stock * p.selling_price)
+            batch = batches.get(p.batch_id) if p.is_batch_tracked and p.batch_id else None
+            if batch and _expiry_state(batch.expiry_date, today)[0]:
+                expired_value += cost_value
+            sold = last_sold.get(p.id)
+            if p.current_stock > 0 and p.created_at.date() <= slow_cutoff and (sold is None or sold < slow_cutoff):
+                slow_value += cost_value
+        inventory_rows = sorted(inventory.values(), key=lambda r: -r["cost_value"])
+        inventory_value = sum(r["cost_value"] for r in inventory_rows)
+        retail_value = sum(r["retail_value"] for r in inventory_rows)
+
+        # --- Lending position (today) ---
+        open_cards = {c.id: c for c in cards if c.status not in ("paid", "cancelled")}
+        goods_on_credit = sum(
+            float(ci.quantity * products[ci.product_id].cost_price)
+            for ci in card_items
+            if ci.borrow_card_id in open_cards
+            and open_cards[ci.borrow_card_id].borrow_type == "sales_credit"
+            and ci.product_id in products
+        )
+        open_deposits = float(sum(c.amount_paid for c in open_cards.values()))
+        cancelled_deposits = float(sum(c.amount_paid for c in cards if c.status == "cancelled"))
+        aging = {"not_due": 0.0, "days_1_30": 0.0, "days_31_60": 0.0, "days_61_90": 0.0, "over_90": 0.0}
+        receivables = []
+        for c in open_cards.values():
+            balance = float(max(0.0, c.total_amount - c.amount_paid))
+            overdue = max(0, (today - c.end_date.date()).days) if c.end_date else 0
+            # Layaway goods are still in the shop, so nothing is owed for them yet.
+            if c.borrow_type == "sales_credit":
+                bucket = ("not_due" if overdue == 0 else "days_1_30" if overdue <= 30
+                          else "days_31_60" if overdue <= 60 else "days_61_90" if overdue <= 90 else "over_90")
+                aging[bucket] += balance
+            receivables.append({
+                "card_code": c.card_code,
+                "borrower": borrowers.get(c.lending_account_id, ""),
+                "borrow_type": c.borrow_type,
+                "total": float(c.total_amount),
+                "paid": float(c.amount_paid),
+                "balance": balance,
+                "due_date": c.end_date.date().isoformat() if c.end_date else None,
+                "days_overdue": overdue,
+            })
+        receivables.sort(key=lambda r: (-r["days_overdue"], -r["balance"]))
+
+        # --- Balance sheet (today, since the first record) ---
+        def entry_total(*types):
+            return float(sum(e.amount for e in entries if e.entry_type in types))
+
+        lifetime = _income_statement(sales, lines, losses, entries)
+        cash_balance = _cash_flows(sales, cards, entries)["net_change"]
+        fixed_assets = entry_total("fixed_asset")
+        current_assets = cash_balance + inventory_value + goods_on_credit
+        total_assets = current_assets + fixed_assets
+
+        today_iso = today.isoformat()
+        unclaimed = [c for c in credits if c.status == "unclaimed"]
+        credits_expired = float(sum(c.amount for c in unclaimed if c.expiry_date and c.expiry_date < today_iso))
+        credits_active = float(sum(c.amount for c in unclaimed)) - credits_expired
+        supplier_payable = entry_total("supplier_credit") - entry_total("supplier_payment")
+        loans = entry_total("loan_received") - entry_total("loan_repayment")
+        current_liabilities = credits_active + credits_expired + open_deposits + cancelled_deposits + supplier_payable
+        total_liabilities = current_liabilities + loans
+
+        capital = entry_total("capital")
+        drawings = entry_total("drawings")
+        # Stock that entered the shop without a recorded purchase was, in
+        # effect, put in by the owner. Without this line it would look like
+        # it came from nowhere.
+        stock_contribution = (
+            inventory_value + goods_on_credit + lifetime["cogs"] + lifetime["inventory_losses"]
+            - entry_total("stock_purchase", "supplier_credit")
+        )
+        total_equity = capital + stock_contribution - drawings + lifetime["net_profit"]
+        difference = round(total_assets - total_liabilities - total_equity, 2) + 0.0
+
+        balance_sheet = {
+            "as_of": today_iso,
+            "assets": {
+                "cash": cash_balance,
+                "inventory": inventory_value,
+                "goods_on_credit": goods_on_credit,
+                "current": current_assets,
+                "fixed": fixed_assets,
+                "total": total_assets,
+            },
+            "liabilities": {
+                "store_credits": credits_active,
+                "store_credits_expired": credits_expired,
+                "customer_deposits": open_deposits,
+                "cancelled_deposits": cancelled_deposits,
+                "supplier_payable": supplier_payable,
+                "current": current_liabilities,
+                "loans": loans,
+                "total": total_liabilities,
+            },
+            "equity": {
+                "capital": capital,
+                "stock_contribution": stock_contribution,
+                "drawings": -drawings,
+                "retained_earnings": lifetime["net_profit"],
+                "total": total_equity,
+            },
+            "difference": difference,
+        }
+
+        # --- Things that make the numbers less reliable ---
+        bare = [
+            s for s in sales
+            if s.id not in sales_with_items and s.total_amount > 0
+            and SALE_KINDS.get(s.payment_method, "direct_sales") in ("direct_sales", "credit_sales", "layaway_sales")
+            and _in_range(s.timestamp.date(), start_date, end_date)
+        ]
+        warnings = []
+        if bare:
+            warnings.append({"code": "sales_without_items", "count": len(bare), "amount": float(sum(s.total_amount for s in bare))})
+        if estimated_costs:
+            warnings.append({"code": "estimated_costs", "count": estimated_costs})
+        if not any(e.entry_type == "expense" for e in entries):
+            warnings.append({"code": "no_expenses"})
+        if not any(e.entry_type in ("capital", "stock_purchase", "supplier_credit") for e in entries):
+            warnings.append({"code": "no_funding"})
+        if cancelled_deposits:
+            warnings.append({"code": "cancelled_deposits", "amount": cancelled_deposits})
+        if difference:
+            warnings.append({"code": "unreconciled", "amount": difference})
+
+        return _round_money({
+            "period": {"start": start or None, "end": end or None},
+            "income_statement": income,
+            "previous": previous,
+            "cash_flow": cash,
+            "balance_sheet": balance_sheet,
+            "monthly": monthly,
+            "categories": sorted(categories.values(), key=lambda r: -r["profit"]),
+            "products": sorted(by_product.values(), key=lambda r: -r["profit"]),
+            "inventory": {
+                "categories": inventory_rows,
+                "cost_value": inventory_value,
+                "retail_value": retail_value,
+                "potential_profit": retail_value - inventory_value,
+                "expired_value": expired_value,
+                "slow_moving_value": slow_value,
+            },
+            "receivables": {
+                "cards": receivables,
+                "aging": aging,
+                "total": float(sum(aging.values())),
+                "layaway_balance": float(sum(r["balance"] for r in receivables if r["borrow_type"] == "layaway")),
+            },
+            "ratios": {
+                "gross_margin": income["gross_margin"],
+                "net_margin": income["net_margin"],
+                "current_ratio": (current_assets / current_liabilities) if current_liabilities > 0 else None,
+                "debt_to_equity": (total_liabilities / total_equity) if total_equity > 0 else None,
+                "inventory_turnover": (income["cogs"] / inventory_value) if inventory_value > 0 else None,
+            },
+            "warnings": warnings,
+        })
 
 
 # ─── LENDING FEATURE ENDPOINTS ───────────────────────────────────────────────
@@ -3535,29 +4365,86 @@ def search_lending_accounts(q: str = "", status: str = ""):
     return results
 
 
+ID_TYPES = ("national_id", "driving_license", "passport")
+
+
+class IdCheckRequest(BaseModel):
+    image: str
+    side: str = "front"
+    id_type: str = ""
+    id_number: str = ""
+    full_name: str = ""
+
+
+@app.post("/api/lending/check-id")
+def check_id_document(body: IdCheckRequest):
+    """Tell whether a picture shows an ID, so the form can warn before saving."""
+    return id_check.check_id_image(
+        body.image, "back" if body.side == "back" else "front", body.id_type, body.id_number, body.full_name,
+    )
+
+
+def _clean_lending_account(request: Request, session, data: dict, current: LendingAccount | None = None) -> dict:
+    """Check a lending account form, including that new ID pictures show an ID."""
+    checks = {
+        "full_name": lambda v: validation.clean_name(v, "Full name", required=True),
+        "sex": validation.clean_text,
+        "date_of_birth": lambda v: validation.clean_date(v, "Date of birth", past=True),
+        "place_of_birth": validation.clean_text,
+        "address": validation.clean_text,
+        "contact": lambda v: validation.clean_phone(v, "Contact"),
+        "email": lambda v: validation.clean_email(v),
+        "max_lending_amount": lambda v: validation.clean_number(v, "Maximum lending amount"),
+        "government_id_number": validation.clean_text,
+        "government_id_type": validation.clean_text,
+        "id_front_image": validation.clean_text,
+        "id_back_image": validation.clean_text,
+    }
+    values = {
+        field: check(data.get(field)) for field, check in checks.items() if current is None or field in data
+    }
+
+    if values.get("sex") not in (None, "", "Male", "Female"):
+        raise HTTPException(status_code=400, detail="Sex must be Male or Female")
+    if "government_id_type" in values and values["government_id_type"] not in ID_TYPES:
+        raise HTTPException(status_code=400, detail="Choose the type of government ID")
+    if "government_id_number" in values:
+        number = values["government_id_number"]
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 /-]{3,29}", number) or not re.search(r"\d", number):
+            raise HTTPException(status_code=400, detail="Government ID number must be 4 to 30 letters and digits")
+        clash = session.exec(select(LendingAccount).where(LendingAccount.government_id_number == number)).first()
+        if clash and (current is None or clash.id != current.id):
+            raise HTTPException(status_code=400, detail="A lending account with this Government ID number already exists.")
+    if current is None and not values["id_front_image"]:
+        raise HTTPException(status_code=400, detail="A photo of the front of the ID document is required")
+
+    for side in ("front", "back"):
+        field = f"id_{side}_image"
+        image = values.get(field)
+        if not image or (current is not None and image == getattr(current, field)):
+            continue
+        result = id_check.check_id_image(
+            image, side, values.get("government_id_type") or (current.government_id_type if current else ""),
+        )
+        if result["ok"]:
+            continue
+        # The reader can fail on a worn but genuine card, so an administrator who
+        # has seen it may accept the picture. That decision is logged.
+        actor, actor_id = _request_actor(request, session)
+        user = session.get(User, actor_id) if actor_id else None
+        if data.get("id_override") and result["code"] not in ("bad_file", "too_large") and user and user.role == "admin":
+            log_activity(actor, actor_id, "ID_CHECK_OVERRIDE",
+                         f"Accepted the {side} ID picture of {values.get('full_name') or current.full_name} despite: {result['message']}")
+            continue
+        raise HTTPException(status_code=400, detail=f"ID document ({side}): {result['message']}")
+    return values
+
+
 @app.post("/api/lending/accounts")
 def create_lending_account(request: Request, data: dict):
-    import uuid
     barcode = f"LEN{uuid.uuid4().hex[:10].upper()}"
     with get_session() as session:
-        existing = session.exec(select(LendingAccount).where(LendingAccount.government_id_number == data.get("government_id_number"))).first()
-        if existing:
-            raise HTTPException(status_code=400, detail="A lending account with this Government ID number already exists.")
-        acc = LendingAccount(
-            barcode=barcode,
-            full_name=data.get("full_name", ""),
-            sex=data.get("sex", ""),
-            date_of_birth=data.get("date_of_birth", ""),
-            place_of_birth=data.get("place_of_birth", ""),
-            address=data.get("address", ""),
-            contact=data.get("contact", ""),
-            email=data.get("email", ""),
-            max_lending_amount=float(data.get("max_lending_amount", 0)),
-            government_id_number=data.get("government_id_number", ""),
-            government_id_type=data.get("government_id_type", ""),
-            id_front_image=data.get("id_front_image", ""),
-            id_back_image=data.get("id_back_image", ""),
-        )
+        acc = LendingAccount(barcode=barcode, **_clean_lending_account(request, session, data))
         session.add(acc)
         session.commit()
         session.refresh(acc)
@@ -3606,23 +4493,13 @@ def get_lending_account(account_id: int):
 
 
 @app.put("/api/lending/accounts/{account_id}")
-def update_lending_account(account_id: int, data: dict):
+def update_lending_account(request: Request, account_id: int, data: dict):
     with get_session() as session:
         acc = session.get(LendingAccount, account_id)
         if not acc:
             raise HTTPException(status_code=404, detail="Lending account not found.")
-        if "full_name" in data: acc.full_name = data["full_name"]
-        if "sex" in data: acc.sex = data["sex"]
-        if "date_of_birth" in data: acc.date_of_birth = data["date_of_birth"]
-        if "place_of_birth" in data: acc.place_of_birth = data["place_of_birth"]
-        if "address" in data: acc.address = data["address"]
-        if "contact" in data: acc.contact = data["contact"]
-        if "email" in data: acc.email = data["email"]
-        if "max_lending_amount" in data: acc.max_lending_amount = float(data["max_lending_amount"])
-        if "government_id_number" in data: acc.government_id_number = data["government_id_number"]
-        if "government_id_type" in data: acc.government_id_type = data["government_id_type"]
-        if "id_front_image" in data: acc.id_front_image = data["id_front_image"]
-        if "id_back_image" in data: acc.id_back_image = data["id_back_image"]
+        for field, value in _clean_lending_account(request, session, data, acc).items():
+            setattr(acc, field, value)
         acc.updated_at = datetime.utcnow()
         session.add(acc)
         session.commit()
@@ -3700,6 +4577,12 @@ def create_borrow_card(request: Request, data: dict):
     items_data = data.get("items", [])
     if not account_id or not items_data:
         raise HTTPException(status_code=400, detail="Account and items are required.")
+    for item in items_data:
+        item["quantity"] = validation.clean_number(item.get("quantity", 1), "Quantity", minimum=1, whole=True)
+        item["unit_price"] = validation.clean_number(item.get("unit_price"), "Unit price")
+    downpayment_pct = validation.clean_number(data.get("downpayment_percentage"), "Down payment", maximum=100)
+    duration_value = validation.clean_number(data.get("duration_value", 1), "Duration", minimum=1, maximum=3650, whole=True)
+    installment_value = validation.clean_number(data.get("installment_value"), "Installment interval", maximum=3650, whole=True)
 
     with get_session() as session:
         acc = session.get(LendingAccount, account_id)
@@ -3720,18 +4603,15 @@ def create_borrow_card(request: Request, data: dict):
                 detail=f"Borrow total ({total}) plus outstanding balance ({outstanding}) exceeds the borrower's max lending amount ({acc.max_lending_amount}).",
             )
 
-        downpayment_pct = float(data.get("downpayment_percentage", 0))
         downpayment_amount = round(total * downpayment_pct / 100, 2)
 
         now = datetime.utcnow()
         duration_type = data.get("duration_type", "month")
-        duration_value = int(data.get("duration_value", 1))
         duration_days = _borrow_interval_days(duration_type, duration_value) or 30
         end_date = now + timedelta(days=duration_days)
 
         borrow_type = data.get("borrow_type", "sales_credit")
         installment_interval = data.get("installment_interval", "none")
-        installment_value = int(data.get("installment_value", 0))
 
         balance = round(total - downpayment_amount, 2)
         total_installments = 0
@@ -3752,7 +4632,7 @@ def create_borrow_card(request: Request, data: dict):
             downpayment_percentage=downpayment_pct,
             downpayment_amount=downpayment_amount,
             amount_paid=downpayment_amount,
-            late_fee=float(data.get("late_fee", 0)),
+            late_fee=validation.clean_number(data.get("late_fee"), "Late fee"),
             duration_type=duration_type,
             duration_value=duration_value,
             installment_interval=installment_interval,
@@ -3918,7 +4798,7 @@ def update_card_status(card_id: int, data: dict):
 
 @app.put("/api/lending/cards/{card_id}/payment")
 def record_payment(card_id: int, data: dict):
-    amount = float(data.get("amount", 0))
+    amount = validation.clean_number(data.get("amount"), "Payment amount")
     if amount <= 0:
         raise HTTPException(status_code=400, detail="Payment amount must be positive.")
     with get_session() as session:
@@ -4031,12 +4911,13 @@ def _finalize_borrow_card_sale(session, card):
     session.add(sale)
     session.flush()
     for it in items:
+        product = session.get(Product, it.product_id)
         session.add(SaleItem(
             sale_id=sale.id, product_id=it.product_id,
             quantity=it.quantity, unit_price=it.unit_price,
+            unit_cost=product.cost_price if product else None,
         ))
         if card.borrow_type == "layaway":
-            product = session.get(Product, it.product_id)
             if product:
                 product.on_hold = max(0, (product.on_hold or 0) - it.quantity)
                 product.current_stock = max(0, product.current_stock - it.quantity)

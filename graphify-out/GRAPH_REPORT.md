@@ -1,17 +1,17 @@
-# Graph Report - venda_V1  (2026-11-11)
+# Graph Report - venda_V1  (2026-12-28)
 
 ## Corpus Check
-- 61 files · ~88,496 words
+- 63 files · ~96,749 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 7 file(s) not represented in the graph (top: (none) 4, .spec 1, .css 1)
 
 ## Summary
-- 787 nodes · 1909 edges · 91 communities (41 shown, 50 thin omitted)
-- Extraction: 89% EXTRACTED · 11% INFERRED · 0% AMBIGUOUS · INFERRED: 209 edges (avg confidence: 0.93)
+- 860 nodes · 2100 edges · 91 communities (40 shown, 51 thin omitted)
+- Extraction: 89% EXTRACTED · 11% INFERRED · 0% AMBIGUOUS · INFERRED: 239 edges (avg confidence: 0.93)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `9356f532`
+- Built from commit: `74519cd8`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -22,12 +22,12 @@
 - frontend/package.json
 - CameraScanner.tsx
 - creditsShared.tsx
-- LendingPage.tsx
-- useCurrency
 - useLanguage
+- SalesTerminal.tsx
+- LanguageContext.tsx
 - ProductModal.tsx
 - compilerOptions
-- AnalyticsPage.tsx
+- FinancialReports.tsx
 - InventoryPage.tsx
 - models.py data models module
 - venda/frontend (React + TypeScript + Vite + Tailwind)
@@ -89,33 +89,33 @@
 - PyPI websockets==16.0
 - GlobalHistogramBinarizer
 - payments.py
-- Request
+- log_activity
 - get_session
 - models.py
 - initiate_momo_payment
 - Product
-- PaymentGateway
-- SettingsPage.tsx
-- UserManagementPage.tsx
-- create_refund
+- Request
+- MobilePaymentSettings.tsx
+- utils.py
+- post
 - setup.sh
-- main.tsx
-- LanguageContext.tsx
-- Sidebar.tsx
-- _finalize_momo_sale
+- CurrencyContext.tsx
+- backup_database
+- create_momo_qr_payment
+- _round_money
 - _get_static_dir
 
 ## God Nodes (most connected - your core abstractions)
-1. `get_session()` - 84 edges
-2. `useLanguage()` - 55 edges
-3. `log_activity()` - 44 edges
-4. `useCurrency()` - 37 edges
-5. `_request_actor()` - 35 edges
-6. `Product` - 33 edges
-7. `react` - 29 edges
-8. `User` - 25 edges
-9. `PaymentGateway` - 21 edges
-10. `PaymentError` - 20 edges
+1. `get_session()` - 90 edges
+2. `useLanguage()` - 58 edges
+3. `log_activity()` - 46 edges
+4. `useCurrency()` - 39 edges
+5. `_request_actor()` - 36 edges
+6. `Product` - 35 edges
+7. `react` - 30 edges
+8. `User` - 27 edges
+9. `finance_report()` - 23 edges
+10. `PaymentGateway` - 21 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Venda desktop management system` --semantically_similar_to--> `Venda Retail Inventory Management System`  [INFERRED] [semantically similar]
@@ -137,59 +137,59 @@
 - **Venda SQLModel data models** — agents_user, agents_product, agents_inventorytransaction, agents_sale, agents_saleitem [EXTRACTED 1.00]
 - **Venda role-based route permission scheme** — agents_cashier_role, agents_manager_role, agents_admin_role, agents_route_permissions [INFERRED 0.85]
 
-## Communities (91 total, 50 thin omitted)
+## Communities (91 total, 51 thin omitted)
 
 ### Community 0 - "app.py"
-Cohesion: 0.07
-Nodes (35): BaseModel, fastapi, fastapi_middleware_cors, fastapi_responses, fastapi_staticfiles, pydantic, random, Response (+27 more)
+Cohesion: 0.08
+Nodes (35): BaseModel, fastapi, fastapi_middleware_cors, fastapi_responses, fastapi_staticfiles, math, pydantic, random (+27 more)
 
 ### Community 1 - "build.py"
-Cohesion: 0.05
-Nodes (59): argparse, contextlib, io, os, pandas, passlib_context, pathlib, platform (+51 more)
+Cohesion: 0.08
+Nodes (41): argparse, contextlib, os, passlib_context, pathlib, platform, pysqlite3, shutil (+33 more)
 
 ### Community 2 - "App.tsx"
-Cohesion: 0.33
-Nodes (11): App(), routePermissions, ChangePasswordModal(), CurrencyProvider(), LanguageProvider(), LoginPage(), AuthData, clearAuth() (+3 more)
+Cohesion: 0.14
+Nodes (24): react, react-router-dom, App(), routePermissions, ChangePasswordModal(), menuItems, Sidebar(), SidebarProps (+16 more)
 
 ### Community 3 - "frontend/package.json"
 Cohesion: 0.05
 Nodes (37): autoprefixer, html5-qrcode, jspdf, postcss, react-dom, tailwindcss, @types/react, @types/react-dom (+29 more)
 
 ### Community 4 - "CameraScanner.tsx"
-Cohesion: 0.10
-Nodes (25): CameraScannerProps, decodeEanLocalCanvas(), decodeEanLocalRow(), decodeEanRowPhase(), Decoder, EAN_FIRST_PARITY, EAN_G, EAN_L (+17 more)
+Cohesion: 0.11
+Nodes (26): CameraScanner(), CameraScannerProps, decodeEanLocalCanvas(), decodeEanLocalRow(), decodeEanRowPhase(), Decoder, EAN_FIRST_PARITY, EAN_G (+18 more)
 
 ### Community 5 - "creditsShared.tsx"
-Cohesion: 0.15
-Nodes (24): BarcodeModal(), BarcodeModalProps, CREDIT_STATUS_LABEL, CreditBarcode(), DEFAULT_BRANDING, fetchStoreBranding(), getLang(), getT() (+16 more)
+Cohesion: 0.13
+Nodes (21): BarcodeModal(), BarcodeModalProps, brandingContactLines(), CREDIT_STATUS_LABEL, DEFAULT_BRANDING, fetchStoreBranding(), getLang(), getT() (+13 more)
 
-### Community 6 - "LendingPage.tsx"
-Cohesion: 0.17
-Nodes (15): StoreBranding, AccountFormModal(), BorrowCardsModal(), BorrowCardSummary, CardItem, dataUrlImageFormat(), EMPTY_ACCOUNT, getImageNaturalSize() (+7 more)
+### Community 6 - "useLanguage"
+Cohesion: 0.12
+Nodes (29): CreditProcessModal(), StoreBranding, MetaModal(), MetaModalProps, SalesData, RefundOrderItem, ViewCreditsModal(), useCurrency() (+21 more)
 
-### Community 7 - "useCurrency"
-Cohesion: 0.21
-Nodes (19): ProductInfo, useCurrency(), OrdersPage(), BargainModal(), BorrowCardModal(), BorrowerOption, bulkUnits(), CartItem (+11 more)
+### Community 7 - "SalesTerminal.tsx"
+Cohesion: 0.19
+Nodes (18): isEditable(), KeyboardScannerOptions, useKeyboardScanner(), BargainModal(), BorrowCardModal(), BorrowerOption, bulkUnits(), CartItem (+10 more)
 
-### Community 8 - "useLanguage"
-Cohesion: 0.22
-Nodes (14): react, BarcodeScanner(), BarcodeScannerProps, CameraScanner(), CreditProcessModal(), Props, STATUS_LABEL, ProductModal() (+6 more)
+### Community 8 - "LanguageContext.tsx"
+Cohesion: 0.20
+Nodes (10): BarcodeScanner(), BarcodeScannerProps, ProductInfo, ScanToast(), ScanToastProps, LanguageContext, LanguageContextType, LanguageProvider() (+2 more)
 
 ### Community 9 - "ProductModal.tsx"
-Cohesion: 0.20
-Nodes (18): jsbarcode, BarcodeImage(), PrintLabelsModal(), PrintLabelsModalProps, simpleFilter(), DEFAULT_CATEGORIES, EMPTY_FORM, Product (+10 more)
+Cohesion: 0.17
+Nodes (21): jsbarcode, BarcodeImage(), PrintLabelsModal(), PrintLabelsModalProps, simpleFilter(), DEFAULT_CATEGORIES, EMPTY_FORM, Product (+13 more)
 
 ### Community 10 - "compilerOptions"
 Cohesion: 0.11
 Nodes (18): compilerOptions, allowJs, allowSyntheticDefaultImports, esModuleInterop, forceConsistentCasingInFileNames, isolatedModules, jsx, lib (+10 more)
 
-### Community 11 - "AnalyticsPage.tsx"
-Cohesion: 0.15
-Nodes (10): AnalyticsPage(), ChartTile(), DetailedAnalytics, exportToExcel(), InventoryHistory, ItemSold, PeakHour, printChartAsPdf() (+2 more)
+### Community 11 - "FinancialReports.tsx"
+Cohesion: 0.07
+Nodes (30): Amounts, Cell, Entry, ENTRY_TYPES, escapeHtml(), EXPENSE_CATEGORIES, exportCsv(), FinancialReports() (+22 more)
 
 ### Community 12 - "InventoryPage.tsx"
-Cohesion: 0.13
-Nodes (14): MetaModal(), MetaModalProps, SalesData, CurrencyContext, CurrencyContextType, CATEGORIES, categoryLabelMap, fuzzySearch() (+6 more)
+Cohesion: 0.20
+Nodes (9): CATEGORIES, categoryLabelMap, fuzzySearch(), InventoryPage(), InventoryStat, PRODUCT_STATES, productStateLabelMap, STOCK_STATUSES (+1 more)
 
 ### Community 13 - "models.py data models module"
 Cohesion: 0.25
@@ -245,87 +245,83 @@ Nodes (3): SQLite database, SQLite store database (store_data.db), STORE_DB_PATH
 
 ### Community 75 - "payments.py"
 Cohesion: 0.06
-Nodes (46): base64, cryptography_hazmat_primitives_ciphers_aead, dataclasses, Exception, hashlib, hmac, json, re (+38 more)
+Nodes (45): cryptography_hazmat_primitives_ciphers_aead, dataclasses, Exception, hashlib, hmac, json, RuntimeError, urllib_error (+37 more)
 
-### Community 76 - "Request"
-Cohesion: 0.16
-Nodes (36): api_route, post, put, Request, UploadFile, adjust_stock(), backup_database(), bulk_update_profit() (+28 more)
+### Community 76 - "log_activity"
+Cohesion: 0.13
+Nodes (31): delete, on_event, put, bulk_update_profit(), change_password(), create_lending_account(), create_user(), delete_financial_entry() (+23 more)
 
 ### Community 77 - "get_session"
 Cohesion: 0.13
-Nodes (30): get, export_activity_logs_pdf(), export_sales(), generate_batch_number(), get_activity_logs(), get_all_sessions(), get_card_items(), get_lending_account() (+22 more)
+Nodes (29): get, analytics(), analytics_detailed(), export_activity_logs_pdf(), export_sales(), generate_batch_number(), get_activity_logs(), get_all_sessions() (+21 more)
 
 ### Community 78 - "models.py"
-Cohesion: 0.14
-Nodes (27): datetime, delete, SQLModel, _auto_update_card_status(), _borrow_interval_days(), create_borrow_card(), delete_lending_account(), delete_product() (+19 more)
+Cohesion: 0.12
+Nodes (35): datetime, SQLModel, _auto_update_card_status(), _borrow_interval_days(), _cash_flows(), create_borrow_card(), delete_lending_account(), delete_product() (+27 more)
 
 ### Community 79 - "initiate_momo_payment"
-Cohesion: 0.15
-Nodes (23): HTTPException, _cart_total(), create_momo_qr_payment(), initiate_momo_payment(), _normalize_operator(), _normalize_phone_or_400(), _payment_http_error(), _payment_to_dict() (+15 more)
+Cohesion: 0.23
+Nodes (15): HTTPException, initiate_momo_payment(), _normalize_operator(), _normalize_phone_or_400(), _payment_http_error(), _payment_to_dict(), _pick_active_gateway(), Start a fresh attempt for a failed payment using the same cart. (+7 more)
 
 ### Community 80 - "Product"
-Cohesion: 0.21
-Nodes (18): create_product(), _expiry_days(), _expiry_state(), export_products(), get_inventory(), inventory_stats(), lookup_product(), make_unique_barcode() (+10 more)
+Cohesion: 0.15
+Nodes (24): UploadFile, create_product(), _expiry_days(), _expiry_state(), export_products(), get_inventory(), import_products(), import_sales() (+16 more)
 
-### Community 81 - "PaymentGateway"
-Cohesion: 0.18
-Nodes (18): on_event, _apply_gateway_payload(), create_payment_gateway(), delete_payment_gateway(), _gateway_public_dict(), _gateway_to_client_dict(), _gateway_webhook_url(), list_payment_gateways() (+10 more)
+### Community 81 - "Request"
+Cohesion: 0.12
+Nodes (30): Request, _apply_gateway_payload(), confirm_momo_payment(), create_payment_gateway(), create_sale(), delete_payment_gateway(), _finalize_momo_sale(), _gateway_public_dict() (+22 more)
 
-### Community 82 - "SettingsPage.tsx"
-Cohesion: 0.16
-Nodes (9): EMPTY_FORM, FormState, Gateway, MobilePaymentSettings(), Provider, readError(), useTheme(), ProfileData (+1 more)
+### Community 82 - "MobilePaymentSettings.tsx"
+Cohesion: 0.25
+Nodes (6): EMPTY_FORM, FormState, Gateway, MobilePaymentSettings(), Provider, readError()
 
-### Community 83 - "UserManagementPage.tsx"
-Cohesion: 0.22
-Nodes (10): brandingContactLines(), ACTION_STYLES, ActivityLog(), ActivityRecord, getActionLabel(), SessionRecord, TimeTracking(), User (+2 more)
+### Community 83 - "utils.py"
+Cohesion: 0.06
+Nodes (41): base64, CompletedProcess, io, pandas, re, stat, subprocess, textwrap (+33 more)
 
-### Community 84 - "create_refund"
-Cohesion: 0.40
-Nodes (10): cancel_credit(), claim_credit(), create_refund(), _credit_to_dict(), get_credits(), get_sales(), lookup_credit(), _make_unique_credit_code() (+2 more)
+### Community 84 - "post"
+Cohesion: 0.30
+Nodes (14): post, cancel_credit(), claim_credit(), create_refund(), _credit_to_dict(), get_credits(), get_sales(), lookup_credit() (+6 more)
 
 ### Community 85 - "setup.sh"
 Cohesion: 0.50
 Nodes (7): error(), find_python(), info(), setup.sh script, success(), usage(), warn()
 
-### Community 86 - "main.tsx"
-Cohesion: 0.29
-Nodes (6): Theme, ThemeContext, ThemeContextType, ThemeProvider(), originalFetch, venda_frontend_src_styles
+### Community 86 - "CurrencyContext.tsx"
+Cohesion: 0.16
+Nodes (11): Props, STATUS_LABEL, CreditBarcode(), StoreCredit, Props, STATUS_LABEL, STATUS_STYLE, StatusFilter (+3 more)
 
-### Community 87 - "LanguageContext.tsx"
-Cohesion: 0.53
-Nodes (4): LanguageContext, LanguageContextType, Lang, translations
+### Community 87 - "backup_database"
+Cohesion: 0.33
+Nodes (6): api_route, backup_database(), _copy_sqlite_db(), export_database(), _get_db_file_path(), Copy a live SQLite file consistently (safe while the app is writing).
 
-### Community 88 - "Sidebar.tsx"
-Cohesion: 0.40
-Nodes (4): react-router-dom, menuItems, Sidebar(), SidebarProps
-
-### Community 89 - "_finalize_momo_sale"
-Cohesion: 0.40
-Nodes (4): confirm_momo_payment(), _finalize_momo_sale(), Record the sale for a confirmed payment (payment_method = 'MoMo')., Cashier-confirmed settlement, used by the manual bank transfer provider.
+### Community 88 - "create_momo_qr_payment"
+Cohesion: 0.33
+Nodes (6): _cart_total(), create_momo_qr_payment(), _qr_data_url(), Render text (a payment link) as a PNG data URL for the checkout modal., Create a hosted-checkout payment and return its QR code for scanning., Cart value, mirroring the pricing used when the sale is finally recorded.
 
 ## Ambiguous Edges - Review These
 - `PyPI python-jose==3.3.0` → `localStorage session auth (store_im_auth)`  [AMBIGUOUS]
   venda/backend/requirements.txt · relation: conceptually_related_to
 
 ## Knowledge Gaps
-- **203 isolated node(s):** `type`, `type`, `name`, `private`, `version` (+198 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 319 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **50 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **217 isolated node(s):** `type`, `type`, `name`, `private`, `version` (+212 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 351 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **51 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **What is the exact relationship between `PyPI python-jose==3.3.0` and `localStorage session auth (store_im_auth)`?**
   _Edge tagged AMBIGUOUS (relation: conceptually_related_to) - confidence is low._
-- **Why does `react` connect `useLanguage` to `App.tsx`, `frontend/package.json`, `CameraScanner.tsx`, `creditsShared.tsx`, `LendingPage.tsx`, `useCurrency`, `ProductModal.tsx`, `AnalyticsPage.tsx`, `InventoryPage.tsx`, `SettingsPage.tsx`, `UserManagementPage.tsx`, `main.tsx`, `LanguageContext.tsx`, `Sidebar.tsx`?**
-  _High betweenness centrality (0.033) - this node is a cross-community bridge._
-- **Why does `useLanguage()` connect `useLanguage` to `App.tsx`, `CameraScanner.tsx`, `creditsShared.tsx`, `LendingPage.tsx`, `useCurrency`, `ProductModal.tsx`, `AnalyticsPage.tsx`, `InventoryPage.tsx`, `SettingsPage.tsx`, `UserManagementPage.tsx`, `LanguageContext.tsx`, `Sidebar.tsx`?**
-  _High betweenness centrality (0.021) - this node is a cross-community bridge._
-- **Why does `get_session()` connect `get_session` to `app.py`, `build.py`, `Request`, `models.py`, `initiate_momo_payment`, `Product`, `PaymentGateway`, `create_refund`, `_finalize_momo_sale`?**
+- **Why does `react` connect `App.tsx` to `frontend/package.json`, `CameraScanner.tsx`, `creditsShared.tsx`, `useLanguage`, `SalesTerminal.tsx`, `LanguageContext.tsx`, `ProductModal.tsx`, `FinancialReports.tsx`, `InventoryPage.tsx`, `MobilePaymentSettings.tsx`, `CurrencyContext.tsx`?**
+  _High betweenness centrality (0.032) - this node is a cross-community bridge._
+- **Why does `useLanguage()` connect `useLanguage` to `App.tsx`, `CameraScanner.tsx`, `creditsShared.tsx`, `SalesTerminal.tsx`, `LanguageContext.tsx`, `ProductModal.tsx`, `FinancialReports.tsx`, `InventoryPage.tsx`, `MobilePaymentSettings.tsx`, `CurrencyContext.tsx`?**
+  _High betweenness centrality (0.022) - this node is a cross-community bridge._
+- **Why does `get_session()` connect `get_session` to `app.py`, `build.py`, `log_activity`, `models.py`, `initiate_momo_payment`, `Product`, `Request`, `utils.py`, `post`, `backup_database`, `create_momo_qr_payment`?**
   _High betweenness centrality (0.011) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `get_session()` (e.g. with `create_admin()` and `seed()`) actually correct?**
   _`get_session()` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `type`, `type`, `name` to the rest of the system?**
-  _203 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _217 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `app.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.06970128022759602 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.07807807807807808 - nodes in this community are weakly interconnected._

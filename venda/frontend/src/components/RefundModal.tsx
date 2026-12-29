@@ -3,6 +3,7 @@ import { useCurrency } from "../context/CurrencyContext";
 import { useLanguage } from "../context/LanguageContext";
 import { generateBarcode } from "../utils/barcode";
 import { StoreCredit, CreditBarcode, printCreditCard } from "./creditsShared";
+import { isPersonName } from "../utils/validation";
 
 export interface RefundOrderItem {
   sku: string;
@@ -47,6 +48,14 @@ export default function RefundModal({ item, orderId, onClose, onRefunded }: Prop
   const handleProcess = async () => {
     if (!clientName.trim()) {
       setError(t("refund.clientNameRequired"));
+      return;
+    }
+    if (!isPersonName(clientName)) {
+      setError(t("validation.name"));
+      return;
+    }
+    if (clientAge && !(Number.isInteger(Number(clientAge)) && Number(clientAge) >= 1 && Number(clientAge) <= 120)) {
+      setError(t("validation.age"));
       return;
     }
     if (!Number.isInteger(quantity) || quantity < 1) {
@@ -239,7 +248,9 @@ export default function RefundModal({ item, orderId, onClose, onRefunded }: Prop
                 {t("refund.age")}
               </label>
               <input
-                type="text"
+                type="number"
+                min={1}
+                max={120}
                 value={clientAge}
                 onChange={(e) => setClientAge(e.target.value)}
                 placeholder={t("refund.agePlaceholder")}

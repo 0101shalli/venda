@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 import { useTheme } from "../context/ThemeContext";
 import { useCurrency } from "../context/CurrencyContext";
 import { useLanguage } from "../context/LanguageContext";
-import { getAuth } from "../services/auth";
+import { downloadFile, getAuth } from "../services/auth";
 import MobilePaymentSettings from "../components/MobilePaymentSettings";
+import { printTestPage } from "../utils/receipt";
+import { firstError, isEmail, isPersonName, isPhone, isSocial, isWebsite, readImage } from "../utils/validation";
 
 function DatabaseTile({
   icon,
@@ -111,6 +113,7 @@ export default function SettingsPage() {
   const [printerType, setPrinterType] = useState("file");
   const [printerDevice, setPrinterDevice] = useState("");
   const [printerSaving, setPrinterSaving] = useState(false);
+  const [printers, setPrinters] = useState<{ name: string; is_default: boolean }[]>([]);
 
   const [storeName, setStoreName] = useState("");
   const [storeLogo, setStoreLogo] = useState("");
@@ -172,7 +175,8 @@ export default function SettingsPage() {
         setRefundFeatureEnabled(data.refund_feature_enabled === "true");
         setLendingEnabled(data.lending_enabled === "true");
         setCashTenderingEnabled(data.cash_tendering_enabled === "true");
-        setPrinterType(data.printer_type || "file");
+        // "cups" is the older name of the installed printer option.
+        setPrinterType(data.printer_type === "cups" ? "system" : data.printer_type || "system");
         setPrinterDevice(data.printer_device || "");
         setStoreName(data.store_name || "");
         setStoreLogo(data.store_logo || "");
@@ -190,6 +194,14 @@ export default function SettingsPage() {
         if (data.value !== undefined) setDefaultProfit(data.value);
         setBulkProfit(data.value || 0);
       })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (auth?.role !== "admin") return;
+    fetch("/api/printers")
+      .then((res) => res.json())
+      .then((data) => setPrinters(data.printers || []))
       .catch(() => {});
   }, []);
 
@@ -408,6 +420,26 @@ export default function SettingsPage() {
     }
   };
 
+  const [printerTest, setPrinterTest] = useState<{ ok: boolean; text: string } | null>(null);
+  const [printerTesting, setPrinterTesting] = useState(false);
+
+  // Tests the printer chosen on screen, saved or not.
+  const handlePrinterTest = async () => {
+    setPrinterTesting(true);
+    setPrinterTest(null);
+    try {
+      await printTestPage(printerType, printerDevice);
+      setPrinterTest({ ok: true, text: t("settings.testprint.ok") });
+    } catch (err: any) {
+      setPrinterTest({ ok: false, text: `${t("settings.testprint.failed")}: ${err.message}` });
+    } finally {
+      setPrinterTesting(false);
+    }
+  };
+
+  const handleDownload = (path: string, filename: string) =>
+    downloadFile(`/api/admin/${path}`, filename).catch((err) => alert(err.message));
+
   const handleReset = async (kind: "db" | "products" | "sales") => {
     const confirmMessages: Record<string, string> = {
       db: t("settings.confirmreset.db"),
@@ -443,7 +475,7 @@ export default function SettingsPage() {
       const res = await fetch(`/api/admin/import-${kind}`, { method: "POST", body: formData });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || t("settings.importfailed"));
-      alert(`${t("settings.imported")} ${data.created} ${label}, ${t("settings.skipped")} ${data.skipped} ${t("settings.existing")}.`);
+      alert(`${t("settings.imported")} ${data.created} ${label}, ${t("settings.skipped")} ${data.skipped} ${t("settings.existing")}.${data.items_skipped ? ` ${data.items_skipped} ${t("settings.linesignored")}.` : ""}`);
     } catch (err: any) {
       alert(`${t("settings.importfailed")}: ${err.message}`);
     }
@@ -452,6 +484,10 @@ export default function SettingsPage() {
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setSaveMessage({ type: "error", text: t("validation.imagetype") });
+      return;
+    }
     const reader = new FileReader();
     reader.onloadend = () => {
       const img = new Image();
@@ -483,6 +519,15 @@ export default function SettingsPage() {
 
   const handleSave = async () => {
     if (!auth?.username) return;
+    const problem = firstError([
+      [isPersonName(profile.full_name), "validation.name"],
+      [isEmail(profile.email), "validation.email"],
+      [[profile.social_twitter, profile.social_facebook, profile.social_linkedin, profile.social_instagram].every(isSocial), "validation.social"],
+    ]);
+    if (problem) {
+      setSaveMessage({ type: "error", text: t(problem) });
+      return;
+    }
     setSaving(true);
     setSaveMessage(null);
     try {
@@ -788,9 +833,13 @@ export default function SettingsPage() {
                 <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">{t("settings.printertype")}</label>
                 <select
                   value={printerType}
-                  onChange={(e) => setPrinterType(e.target.value)}
+                  onChange={(e) => {
+                    setPrinterType(e.target.value);
+                    setPrinterDevice("");
+                  }}
                   className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
                 >
+                  <option value="system">{t("settings.printer.system")}</option>
                   <option value="file">{t("settings.printer.file")}</option>
                   <option value="network">{t("settings.printer.network")}</option>
                   <option value="usb">{t("settings.printer.usb")}</option>
@@ -800,21 +849,37 @@ export default function SettingsPage() {
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">{t("settings.printerdevice")}</label>
-                <input
-                  type="text"
-                  value={printerDevice}
-                  onChange={(e) => setPrinterDevice(e.target.value)}
-                  placeholder={
-                    printerType === "network"
-                      ? "e.g. 192.168.1.20:9100"
-                      : printerType === "usb"
-                      ? "e.g. 04b8:0202"
-                      : printerType === "serial"
-                      ? "e.g. /dev/ttyUSB0:9600"
-                      : "e.g. USB001 or /dev/usb/lp0"
-                  }
-                  className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
-                />
+                {printerType === "system" ? (
+                  <select
+                    value={printerDevice}
+                    onChange={(e) => setPrinterDevice(e.target.value)}
+                    className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 outline-none"
+                  >
+                    <option value="">{t("settings.printer.default")}</option>
+                    {printerDevice && !printers.some((p) => p.name === printerDevice) && (
+                      <option value={printerDevice}>{printerDevice} ({t("settings.printer.missing")})</option>
+                    )}
+                    {printers.map((p) => (
+                      <option key={p.name} value={p.name}>{p.name}{p.is_default ? " ★" : ""}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    value={printerDevice}
+                    onChange={(e) => setPrinterDevice(e.target.value)}
+                    placeholder={
+                      printerType === "network"
+                        ? "e.g. 192.168.1.20:9100"
+                        : printerType === "usb"
+                        ? "e.g. 04b8:0202"
+                        : printerType === "serial"
+                        ? "e.g. COM3:9600 (Windows) or /dev/ttyUSB0:9600"
+                        : "e.g. LPT1 (Windows) or /dev/usb/lp0"
+                    }
+                    className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
+                  />
+                )}
                 <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
                   {t("settings.printerleaveempty")}
                 </p>
@@ -828,7 +893,10 @@ export default function SettingsPage() {
                       headers: { "Content-Type": "application/json" },
                       body: JSON.stringify({ printer_type: printerType, printer_device: printerDevice }),
                     });
-                    if (!res.ok) throw new Error(t("settings.failedprinter"));
+                    if (!res.ok) {
+                      const data = await res.json().catch(() => ({}));
+                      throw new Error(typeof data.detail === "string" ? data.detail : t("settings.failedprinter"));
+                    }
                     setSaveMessage({ type: "success", text: t("settings.printersaved") });
                     setTimeout(() => setSaveMessage(null), 3000);
                   } catch (err: any) {
@@ -842,6 +910,18 @@ export default function SettingsPage() {
               >
                 {printerSaving ? t("settings.saving") : t("settings.saveprinter")}
               </button>
+              <button
+                onClick={handlePrinterTest}
+                disabled={printerSaving || printerTesting}
+                className="ml-2 rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50"
+              >
+                {printerTesting ? t("orders.printing") : t("settings.testprint")}
+              </button>
+              {printerTest && (
+                <p role="status" className={`text-sm font-medium ${printerTest.ok ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                  {printerTest.text}
+                </p>
+              )}
             </div>
           </div>
 
@@ -867,7 +947,7 @@ export default function SettingsPage() {
                   <div>
                     <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t("settings.contact1")}</label>
                     <input
-                      type="text"
+                      type="tel"
                       value={storeContact1}
                       onChange={(e) => setStoreContact1(e.target.value)}
                       placeholder={t("settings.phone1")}
@@ -877,7 +957,7 @@ export default function SettingsPage() {
                   <div>
                     <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t("settings.contact2")}</label>
                     <input
-                      type="text"
+                      type="tel"
                       value={storeContact2}
                       onChange={(e) => setStoreContact2(e.target.value)}
                       placeholder={t("settings.phone2")}
@@ -887,7 +967,7 @@ export default function SettingsPage() {
                   <div>
                     <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t("settings.email")}</label>
                     <input
-                      type="text"
+                      type="email"
                       value={storeEmail}
                       onChange={(e) => setStoreEmail(e.target.value)}
                       placeholder="contact@shop.com"
@@ -954,11 +1034,9 @@ export default function SettingsPage() {
                     onChange={(e) => {
                       const file = e.target.files?.[0];
                       if (!file) return;
-                      const reader = new FileReader();
-                      reader.onloadend = () => {
-                        setStoreLogo(reader.result as string);
-                      };
-                      reader.readAsDataURL(file);
+                      readImage(file)
+                        .then(setStoreLogo)
+                        .catch((err) => setSaveMessage({ type: "error", text: t(err.message) }));
                     }}
                   />
                 </label>
@@ -973,6 +1051,15 @@ export default function SettingsPage() {
               </div>
               <button
                 onClick={async () => {
+                  const problem = firstError([
+                    [isPhone(storeContact1) && isPhone(storeContact2), "validation.phone"],
+                    [isEmail(storeEmail), "validation.email"],
+                    [isWebsite(storeWebsite), "validation.website"],
+                  ]);
+                  if (problem) {
+                    setSaveMessage({ type: "error", text: t(problem) });
+                    return;
+                  }
                   setStoreConfigSaving(true);
                   try {
                     const res = await fetch("/api/settings", {
@@ -980,7 +1067,10 @@ export default function SettingsPage() {
                       headers: { "Content-Type": "application/json" },
                       body: JSON.stringify({ store_name: storeName, store_logo: storeLogo, store_contact1: storeContact1, store_contact2: storeContact2, store_email: storeEmail, store_website: storeWebsite, store_location: storeLocation }),
                     });
-                    if (!res.ok) throw new Error(t("settings.failedstore"));
+                    if (!res.ok) {
+                      const data = await res.json().catch(() => ({}));
+                      throw new Error(typeof data.detail === "string" ? data.detail : t("settings.failedstore"));
+                    }
                     setSaveMessage({ type: "success", text: t("settings.saved") });
                     setTimeout(() => setSaveMessage(null), 3000);
                   } catch (err: any) {
@@ -1031,7 +1121,7 @@ export default function SettingsPage() {
               subtitle={t("settings.exportdb.sub")}
             >
               <TileButton
-                onClick={() => window.open("/api/admin/export-db", "_blank")}
+                onClick={() => handleDownload("export-db", "store_data_backup.db")}
                 className="bg-emerald-600 hover:bg-emerald-700"
               >
                 {t("common.export")}
@@ -1092,7 +1182,7 @@ export default function SettingsPage() {
               subtitle={t("settings.backupdb.sub")}
             >
               <TileButton
-                onClick={() => window.open("/api/admin/backup-db", "_blank")}
+                onClick={() => handleDownload("backup-db", `store_data_${new Date().toISOString().slice(0, 10)}.db`)}
                 className="bg-blue-600 hover:bg-blue-700"
               >
                 {t("settings.backupbtn")}
@@ -1111,7 +1201,7 @@ export default function SettingsPage() {
               subtitle={t("settings.exportproducts.sub")}
             >
               <TileButton
-                onClick={() => window.open("/api/admin/export-products", "_blank")}
+                onClick={() => handleDownload("export-products", "products_export.json")}
                 className="bg-teal-600 hover:bg-teal-700"
               >
                 {t("settings.exportproducts.btn")}
@@ -1156,7 +1246,7 @@ export default function SettingsPage() {
               subtitle={t("settings.exportsales.sub")}
             >
               <TileButton
-                onClick={() => window.open("/api/admin/export-sales", "_blank")}
+                onClick={() => handleDownload("export-sales", "sales_export.json")}
                 className="bg-violet-600 hover:bg-violet-700"
               >
                 {t("settings.exportsales.btn")}

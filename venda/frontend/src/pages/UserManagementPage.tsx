@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getAuth } from "../services/auth";
 import { fetchStoreBranding, brandingContactLines } from "../components/creditsShared";
 import { useLanguage } from "../context/LanguageContext";
+import { firstError, isEmail, isPersonName, isSocial, readImage } from "../utils/validation";
 
 interface User {
   id: number;
@@ -117,11 +118,9 @@ export default function UserManagementPage() {
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setFormData((prev) => ({ ...prev, profile_image: reader.result as string }));
-      };
-      reader.readAsDataURL(file);
+      readImage(file)
+        .then((image) => setFormData((prev) => ({ ...prev, profile_image: image })))
+        .catch((err) => alert(t(err.message)));
     }
   };
 
@@ -141,6 +140,17 @@ export default function UserManagementPage() {
     }
     if (!isEdit && !VALID_ROLES.includes(formData.role as any)) {
       alert(t("users.invalidRole"));
+      return;
+    }
+    const problem = firstError([
+      [isEdit || /^[\p{L}\p{N}_.-]{2,30}$/u.test(formData.username.trim()), "validation.username"],
+      [isEdit || formData.password.length >= 6, "validation.password"],
+      [isPersonName(formData.full_name), "validation.name"],
+      [isEmail(formData.email), "validation.email"],
+      [[formData.social_twitter, formData.social_facebook, formData.social_linkedin, formData.social_instagram].every(isSocial), "validation.social"],
+    ]);
+    if (problem) {
+      alert(t(problem));
       return;
     }
 
