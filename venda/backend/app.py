@@ -7,6 +7,7 @@ import random
 import re
 import shutil
 import sys
+import tempfile
 import threading
 import uuid
 import webbrowser
@@ -3257,8 +3258,43 @@ def adjust_stock(request: Request, product_id: int, adjustment: StockAdjustmentR
 # ---------------------------------------------------------------------------
 
 def _get_db_file_path() -> str:
-    from database import get_data_directory
-    return str(get_data_directory() / "store_data.db")
+    return str(engine.url.database)
+
+
+def _copy_sqlite_db(src: str, dest: str) -> None:
+    """Copy a live SQLite file consistently (safe while the app is writing)."""
+    import sqlite3
+
+    source = sqlite3.connect(src)
+    try:
+        target = sqlite3.connect(dest)
+        try:
+            source.backup(target)
+        finally:
+            target.close()
+    finally:
+        source.close()
+
+
+def _validate_store_db(path: str) -> None:
+    """Raise HTTP 400 unless `path` is a healthy Venda database."""
+    import sqlite3
+
+    try:
+        conn = sqlite3.connect(path)
+        try:
+            healthy = conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+            tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            required = {"user", "product", "sale", "saleitem", "inventorytransaction"}
+            has_users = required <= tables and conn.execute('SELECT COUNT(*) FROM "user"').fetchone()[0] > 0
+        finally:
+            conn.close()
+    except sqlite3.DatabaseError:
+        raise HTTPException(status_code=400, detail="This file is not a valid database backup")
+    if not healthy:
+        raise HTTPException(status_code=400, detail="This database backup is corrupted")
+    if not has_users:
+        raise HTTPException(status_code=400, detail="This file is not a store database backup")
 
 
 @app.get("/api/admin/export-db")
@@ -3267,39 +3303,46 @@ def export_database():
     if not os.path.exists(db_path):
         raise HTTPException(status_code=404, detail="Database file not found")
 
-    def iter_file():
-        with open(db_path, "rb") as f:
-            yield from f
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        snapshot = os.path.join(tmp_dir, "export.db")
+        _copy_sqlite_db(db_path, snapshot)
+        with open(snapshot, "rb") as f:
+            content = f.read()
 
-    return StreamingResponse(
-        iter_file(),
+    return Response(
+        content=content,
         media_type="application/octet-stream",
         headers={"Content-Disposition": "attachment; filename=store_data_backup.db"},
     )
 
 
 @app.post("/api/admin/import-db")
-async def import_database(request: Request, file: UploadFile = File(...)):
+def import_database(request: Request, file: UploadFile = File(...)):
     db_path = _get_db_file_path()
     backup_path = db_path + ".pre_import_backup"
-    if os.path.exists(db_path):
-        shutil.copy2(db_path, backup_path)
-    try:
-        content = await file.read()
-        with open(db_path, "wb") as f:
-            f.write(content)
-    except Exception as e:
-        if os.path.exists(backup_path):
-            shutil.copy2(backup_path, db_path)
-        raise HTTPException(status_code=500, detail=f"Import failed: {str(e)}")
 
-    try:
-        with get_session() as session:
-            actor, actor_id = _request_actor(request, session)
-        log_activity(actor, actor_id, "IMPORT_DB", "Database file imported (replaces current database)")
-    except Exception:
-        log_activity("system", None, "IMPORT_DB", "Database file imported (replaces current database)")
-    return {"message": "Database imported successfully. Please restart the server."}
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        upload_path = os.path.join(tmp_dir, "import.db")
+        with open(upload_path, "wb") as f:
+            shutil.copyfileobj(file.file, f)
+
+        # Never touch the live database until the upload is known to be good.
+        _validate_store_db(upload_path)
+        _copy_sqlite_db(db_path, backup_path)
+        try:
+            engine.dispose()
+            _copy_sqlite_db(upload_path, db_path)
+            # Older backups may lack newer tables/columns.
+            startup_event()
+        except Exception as e:
+            engine.dispose()
+            _copy_sqlite_db(backup_path, db_path)
+            raise HTTPException(status_code=500, detail=f"Import failed, previous data restored: {e}")
+
+    with get_session() as session:
+        actor, actor_id = _request_actor(request, session)
+    log_activity(actor, actor_id, "IMPORT_DB", "Database file imported (replaces current database)")
+    return {"message": "Database imported successfully."}
 
 
 @app.api_route("/api/admin/backup-db", methods=["GET", "POST"])
@@ -3311,7 +3354,7 @@ def backup_database(request: Request):
     timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
     backup_filename = f"store_data_{timestamp}.db"
     backup_path = os.path.join(os.path.dirname(db_path), backup_filename)
-    shutil.copy2(db_path, backup_path)
+    _copy_sqlite_db(db_path, backup_path)
 
     with get_session() as session:
         actor, actor_id = _request_actor(request, session)
@@ -3331,112 +3374,89 @@ def backup_database(request: Request):
 # ---------------------------------------------------------------------------
 # Data reset endpoints (admin only)
 # ---------------------------------------------------------------------------
+# These use bulk DELETEs, children first. Deleting through the ORM makes
+# SQLAlchemy NULL-out the NOT NULL foreign keys of any child it still knows
+# about. Rows must not be left orphaned either: SQLite reuses freed ids, so an
+# old store credit or borrow card would attach itself to a new product or sale.
 
 @app.post("/api/admin/reset-db")
 def reset_database(request: Request):
     with get_session() as session:
-        sale_items = session.exec(select(SaleItem)).all()
-        for obj in sale_items:
-            session.delete(obj)
+        products = len(session.exec(select(Product.id)).all())
+        sales = len(session.exec(select(Sale.id)).all())
+        users = len(session.exec(select(User.id).where(User.username != "admin")).all())
 
-        sales = session.exec(select(Sale)).all()
-        for obj in sales:
-            session.delete(obj)
-
-        transactions = session.exec(select(InventoryTransaction)).all()
-        for obj in transactions:
-            session.delete(obj)
-
-        batches = session.exec(select(Batch)).all()
-        for obj in batches:
-            session.delete(obj)
-
-        products = session.exec(select(Product)).all()
-        for obj in products:
-            session.delete(obj)
-
-        user_sessions = session.exec(select(UserSession)).all()
-        for obj in user_sessions:
-            session.delete(obj)
-
-        users = session.exec(select(User)).all()
-        deleted_users = 0
-        for obj in users:
-            if obj.username == "admin":
-                continue
-            session.delete(obj)
-            deleted_users += 1
-
+        for model in (
+            PaymentTransaction, StoreCredit, BorrowCardItem, BorrowCard, LendingAccount,
+            SaleItem, Sale, InventoryTransaction, Batch, Product, FinancialEntry,
+        ):
+            session.exec(delete(model))
+        # The administrator doing the reset stays signed in.
+        session.exec(delete(UserSession).where(UserSession.id != request.state.caller["session_id"]))
+        # The activity log is kept as an audit trail, without links to deleted users.
+        session.execute(text(
+            "UPDATE activitylog SET user_id = NULL "
+            "WHERE user_id IN (SELECT id FROM user WHERE username != 'admin')"
+        ))
+        session.exec(delete(User).where(User.username != "admin"))
         session.commit()
 
         actor, actor_id = _request_actor(request, session)
-        log_activity(actor, actor_id, "RESET_DB", f"Full database reset (products: {len(products)}, sales: {len(sales)}, users: {deleted_users})")
+        log_activity(actor, actor_id, "RESET_DB", f"Full database reset (products: {products}, sales: {sales}, users: {users})")
 
         return {
             "message": "Database reset complete. All data deleted except the admin account.",
-            "deleted": {
-                "products": len(products),
-                "sales": len(sales),
-                "users": deleted_users,
-            },
+            "deleted": {"products": products, "sales": sales, "users": users},
         }
 
 
 @app.post("/api/admin/reset-products")
 def reset_products(request: Request):
+    """Delete all products and every row that cannot exist without one.
+
+    Sale totals and lending balances are kept; only their product lines go.
+    """
     with get_session() as session:
-        transactions = session.exec(select(InventoryTransaction)).all()
-        for obj in transactions:
-            session.delete(obj)
-
-        batches = session.exec(select(Batch)).all()
-        for obj in batches:
-            session.delete(obj)
-
-        products = session.exec(select(Product)).all()
-        for obj in products:
-            session.delete(obj)
-
+        products = len(session.exec(select(Product.id)).all())
+        for model in (StoreCredit, BorrowCardItem, SaleItem, InventoryTransaction, Batch, Product):
+            session.exec(delete(model))
         session.commit()
 
         actor, actor_id = _request_actor(request, session)
-        log_activity(actor, actor_id, "RESET_PRODUCTS", f"Reset products (deleted: {len(products)})")
+        log_activity(actor, actor_id, "RESET_PRODUCTS", f"Reset products (deleted: {products})")
 
         return {
             "message": "All products, batches, and inventory history deleted.",
-            "deleted": {"products": len(products)},
+            "deleted": {"products": products},
         }
 
 
 @app.post("/api/admin/reset-sales")
 def reset_sales(request: Request):
     with get_session() as session:
-        sale_items = session.exec(select(SaleItem)).all()
-        for obj in sale_items:
-            product = session.get(Product, obj.product_id)
+        for item in session.exec(select(SaleItem)).all():
+            product = session.get(Product, item.product_id)
             if product:
-                product.current_stock += obj.quantity
+                # Refund lines (negative price) already put their stock back.
+                product.current_stock += -item.quantity if item.unit_price < 0 else item.quantity
                 session.add(product)
-            session.delete(obj)
+        session.flush()
 
-        sales = session.exec(select(Sale)).all()
-        for obj in sales:
-            session.delete(obj)
-
-        sale_transactions = session.exec(
-            select(InventoryTransaction).where(InventoryTransaction.type == "sale")
-        ).all()
-        for obj in sale_transactions:
-            session.delete(obj)
-
+        sales = len(session.exec(select(Sale.id)).all())
+        # Store credits come from refunds of the sales being deleted.
+        session.exec(delete(StoreCredit))
+        session.exec(delete(PaymentTransaction).where(PaymentTransaction.sale_id != None))  # noqa: E711
+        session.exec(delete(SaleItem))
+        session.exec(delete(Sale))
+        session.exec(delete(InventoryTransaction).where(InventoryTransaction.type.in_(["sale", "refund"])))
         session.commit()
 
         actor, actor_id = _request_actor(request, session)
-        log_activity(actor, actor_id, "RESET_SALES", f"Reset sales (deleted: {len(sales)})")
+        log_activity(actor, actor_id, "RESET_SALES", f"Reset sales (deleted: {sales})")
 
         return {
             "message": "All sales records deleted and stock restored.",
-            "deleted": {"sales": len(sales)},
+            "deleted": {"sales": sales},
         }
 
 
@@ -3477,8 +3497,12 @@ def export_sales():
                     "sku": product.barcode if product else "",
                     "name": product.name if product else "",
                     "unit_price": item.unit_price,
+                    "unit_cost": item.unit_cost,
                     "quantity": item.quantity,
                     "total_price": round(item.unit_price * item.quantity, 2),
+                    "is_bulk": bool(item.is_bulk),
+                    "bulk_units": item.bulk_units or 0,
+                    "bulk_quantity": item.bulk_quantity or 0,
                 })
             data.append({
                 "invoice_number": sale.invoice_number,
@@ -3503,15 +3527,22 @@ def _parse_bool(value) -> bool:
     return str(value or "").strip().lower() in ("1", "true", "yes", "on")
 
 
-@app.post("/api/admin/import-products")
-async def import_products(request: Request, file: UploadFile = File(...)):
-    content = await file.read()
+def _parse_import_list(content: bytes, key: str) -> list:
+    """Read an uploaded JSON export: either a list or {key: [...]}."""
     try:
         data = json.loads(content)
-        if isinstance(data, dict):
-            data = data.get("products", data)
-    except Exception:
+    except ValueError:
         raise HTTPException(status_code=400, detail="Invalid JSON file")
+    if isinstance(data, dict):
+        data = data.get(key)
+    if not isinstance(data, list):
+        raise HTTPException(status_code=400, detail=f"This file does not contain a list of {key}")
+    return data
+
+
+@app.post("/api/admin/import-products")
+def import_products(request: Request, file: UploadFile = File(...)):
+    data = _parse_import_list(file.file.read(), "products")
 
     created = 0
     skipped = 0
@@ -3522,7 +3553,7 @@ async def import_products(request: Request, file: UploadFile = File(...)):
                 skipped += 1
                 continue
 
-            barcode = str(item.get("barcode", "")).strip()
+            barcode = str(item.get("barcode") or "").strip()
             if not barcode:
                 skipped += 1
                 continue
@@ -3533,46 +3564,61 @@ async def import_products(request: Request, file: UploadFile = File(...)):
                 continue
 
             try:
-                cost_price = float(item.get("cost_price") or 0)
-                selling_price = float(item.get("selling_price") or 0)
-                profit_percentage = float(item.get("profit_percentage") or 0)
-                current_stock = int(item.get("current_stock") or 0)
-                min_stock_level = int(item.get("min_stock_level") or 0)
-                reorder_point = int(item.get("reorder_point") or 0)
+                numbers = {
+                    key: cast(item.get(key) or 0)
+                    for key, cast in {
+                        "cost_price": float,
+                        "selling_price": float,
+                        "profit_percentage": float,
+                        "current_stock": int,
+                        "min_stock_level": int,
+                        "reorder_point": int,
+                        "credit_discount_percentage": float,
+                        "credit_duration_days": int,
+                        "bulk_quantity": int,
+                        "bulk_price": float,
+                    }.items()
+                }
+                min_price = item.get("min_selling_price")
+                min_price = float(min_price) if min_price not in (None, "") else None
             except (ValueError, TypeError):
                 skipped += 1
                 continue
+
+            steps = item.get("bargain_steps") or []
+            if not isinstance(steps, list):
+                steps = str(steps).split(",")
 
             product = Product(
                 barcode=barcode,
                 name=str(item.get("name") or "Unnamed Product").strip() or "Unnamed Product",
                 description=item.get("description"),
                 category=str(item.get("category") or "General"),
-                cost_price=cost_price,
-                selling_price=selling_price,
-                profit_percentage=profit_percentage,
-                current_stock=current_stock,
-                min_stock_level=min_stock_level,
-                reorder_point=reorder_point,
                 supplier=item.get("supplier"),
                 supplier_email=item.get("supplier_email"),
                 supplier_phone=item.get("supplier_phone"),
                 warehouse_location=item.get("warehouse_location"),
                 is_batch_tracked=_parse_bool(item.get("is_batch_tracked")),
                 bargain_enabled=_parse_bool(item.get("bargain_enabled")),
-                min_selling_price=item.get("min_selling_price"),
-                bargain_steps=",".join(str(s) for s in (item.get("bargain_steps") or [])),
+                min_selling_price=min_price,
+                bargain_steps=",".join(str(s).strip() for s in steps if str(s).strip()),
+                refundable=_parse_bool(item.get("refundable")),
+                bulk_enabled=_parse_bool(item.get("bulk_enabled")),
+                **numbers,
             )
             session.add(product)
             session.flush()
             created += 1
 
             if product.is_batch_tracked and item.get("batch_number"):
+                batch_number = str(item["batch_number"]).strip()
+                if session.exec(select(Batch).where(Batch.batch_number == batch_number)).first():
+                    batch_number = make_unique_batch_number(session)
                 batch = Batch(
-                    batch_number=str(item.get("batch_number")),
+                    batch_number=batch_number,
                     product_id=product.id,
-                    manufacturing_date=item.get("manufacturing_date"),
-                    expiry_date=item.get("expiry_date"),
+                    manufacturing_date=item.get("manufacturing_date") or None,
+                    expiry_date=item.get("expiry_date") or None,
                 )
                 session.add(batch)
                 session.flush()
@@ -3590,25 +3636,23 @@ async def import_products(request: Request, file: UploadFile = File(...)):
 
 
 @app.post("/api/admin/import-sales")
-async def import_sales(request: Request, file: UploadFile = File(...)):
-    content = await file.read()
-    try:
-        data = json.loads(content)
-        if isinstance(data, dict):
-            data = data.get("sales", data)
-    except Exception:
-        raise HTTPException(status_code=400, detail="Invalid JSON file")
+def import_sales(request: Request, file: UploadFile = File(...)):
+    data = _parse_import_list(file.file.read(), "sales")
 
     created = 0
     skipped = 0
+    items_skipped = 0
 
     with get_session() as session:
+        user_ids = {u.username: u.id for u in session.exec(select(User)).all()}
+        fallback_user = _request_actor(request, session)[1] or user_ids.get("admin") or 1
+
         for sale_data in data:
             if not isinstance(sale_data, dict):
                 skipped += 1
                 continue
 
-            invoice = str(sale_data.get("invoice_number", "")).strip()
+            invoice = str(sale_data.get("invoice_number") or "").strip()
             if not invoice:
                 skipped += 1
                 continue
@@ -3620,24 +3664,28 @@ async def import_sales(request: Request, file: UploadFile = File(...)):
 
             try:
                 total_amount = float(sale_data.get("total_amount") or 0)
-                payment_method = str(sale_data.get("payment_method") or "Cash")
-                cashier_id = int(sale_data.get("cashier_id") or 1)
             except (ValueError, TypeError):
                 skipped += 1
                 continue
 
-            timestamp = None
+            # User ids differ between databases, so match the cashier by name first.
+            cashier_id = user_ids.get(str(sale_data.get("cashier_name") or ""))
+            if cashier_id is None:
+                raw_id = sale_data.get("cashier_id")
+                cashier_id = raw_id if raw_id in user_ids.values() else fallback_user
+
+            timestamp = datetime.utcnow()
             ts = sale_data.get("timestamp")
             if ts:
                 try:
                     timestamp = datetime.fromisoformat(str(ts).replace("Z", "+00:00")).replace(tzinfo=None)
-                except Exception:
-                    timestamp = None
+                except ValueError:
+                    pass
 
             sale = Sale(
                 invoice_number=invoice,
                 total_amount=total_amount,
-                payment_method=payment_method,
+                payment_method=str(sale_data.get("payment_method") or "Cash"),
                 cashier_id=cashier_id,
                 timestamp=timestamp,
             )
@@ -3647,26 +3695,26 @@ async def import_sales(request: Request, file: UploadFile = File(...)):
 
             for item_data in sale_data.get("items") or []:
                 if not isinstance(item_data, dict):
+                    items_skipped += 1
                     continue
 
                 product = None
                 sku = str(item_data.get("sku") or "").strip()
-                if sku:
-                    product = session.exec(select(Product).where(Product.barcode == sku)).first()
-                if not product and item_data.get("product_id"):
-                    try:
-                        product = session.get(Product, int(item_data["product_id"]))
-                    except (ValueError, TypeError):
-                        product = None
-                if not product:
-                    continue
-
                 try:
+                    if sku:
+                        product = session.exec(select(Product).where(Product.barcode == sku)).first()
+                    elif item_data.get("product_id"):
+                        product = session.get(Product, int(item_data["product_id"]))
                     quantity = int(item_data.get("quantity") or 0)
                     unit_price = float(item_data.get("unit_price") or 0)
+                    unit_cost = item_data.get("unit_cost")
+                    unit_cost = float(unit_cost) if unit_cost is not None else None
+                    bulk_units = int(item_data.get("bulk_units") or 0)
+                    bulk_quantity = int(item_data.get("bulk_quantity") or 0)
                 except (ValueError, TypeError):
-                    continue
-                if quantity <= 0:
+                    product = None
+                if not product or quantity <= 0:
+                    items_skipped += 1
                     continue
 
                 session.add(SaleItem(
@@ -3674,24 +3722,38 @@ async def import_sales(request: Request, file: UploadFile = File(...)):
                     product_id=product.id,
                     quantity=quantity,
                     unit_price=unit_price,
+                    unit_cost=unit_cost,
+                    is_bulk=_parse_bool(item_data.get("is_bulk")),
+                    bulk_units=bulk_units,
+                    bulk_quantity=bulk_quantity,
                 ))
 
-                product.current_stock = max(0, product.current_stock - quantity)
-                session.add(product)
+                # A product added after this sale took place (e.g. restored from
+                # a product export) already has the sale reflected in its stock.
+                if product.created_at and product.created_at > timestamp:
+                    continue
 
+                is_refund = unit_price < 0
+                change = quantity if is_refund else -quantity
+                product.current_stock = max(0, product.current_stock + change)
+                session.add(product)
                 session.add(InventoryTransaction(
                     product_id=product.id,
-                    quantity_changed=-quantity,
-                    type="sale",
+                    quantity_changed=change,
+                    type="refund" if is_refund else "sale",
                     user_id=cashier_id,
+                    timestamp=timestamp,
                 ))
 
         session.commit()
 
     with get_session() as session:
         actor, actor_id = _request_actor(request, session)
-    log_activity(actor, actor_id, "IMPORT_SALES", f"Imported {created} sales, skipped {skipped}")
-    return {"message": f"Imported {created} sales, skipped {skipped}.", "created": created, "skipped": skipped}
+    message = f"Imported {created} sales, skipped {skipped}."
+    if items_skipped:
+        message += f" {items_skipped} sale lines were ignored because their product does not exist."
+    log_activity(actor, actor_id, "IMPORT_SALES", message)
+    return {"message": message, "created": created, "skipped": skipped, "items_skipped": items_skipped}
 
 
 # ---------------------------------------------------------------------------

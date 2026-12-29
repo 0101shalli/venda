@@ -475,7 +475,7 @@ export default function SettingsPage() {
       const res = await fetch(`/api/admin/import-${kind}`, { method: "POST", body: formData });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || t("settings.importfailed"));
-      alert(`${t("settings.imported")} ${data.created} ${label}, ${t("settings.skipped")} ${data.skipped} ${t("settings.existing")}.`);
+      alert(`${t("settings.imported")} ${data.created} ${label}, ${t("settings.skipped")} ${data.skipped} ${t("settings.existing")}.${data.items_skipped ? ` ${data.items_skipped} ${t("settings.linesignored")}.` : ""}`);
     } catch (err: any) {
       alert(`${t("settings.importfailed")}: ${err.message}`);
     }
