@@ -182,12 +182,11 @@ export default function InventoryPage() {
     }
   };
 
-  const getStockStatus = (product: Product) => {
-    const stock = product.current_stock;
-    if (stock === 0) return { status: "Out of Stock", color: "bg-red-100 text-red-700" };
-    if (stock < product.reorder_point) return { status: "Restock Needed", color: "bg-purple-100 text-purple-700" };
-    if (stock > 10) return { status: "In Stock", color: "bg-emerald-100 text-emerald-700" };
-    return { status: "Low Stock", color: "bg-amber-100 text-amber-700" };
+  // The server decides the level, so the table, the filters and the totals always agree.
+  const STOCK_COLORS: Record<string, string> = {
+    "In Stock": "bg-emerald-100 text-emerald-700",
+    "Low Stock": "bg-amber-100 text-amber-700",
+    "Out of Stock": "bg-red-100 text-red-700",
   };
 
   const getProductState = (product: Product) => {
@@ -473,7 +472,7 @@ export default function InventoryPage() {
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
                 {filteredProducts.map((product, idx) => {
-                  const { status, color } = getStockStatus(product);
+                  const status = product.stock_status ?? "In Stock";
                   const productState = getProductState(product);
                   return (
                     <tr
@@ -496,12 +495,22 @@ export default function InventoryPage() {
                       </td>
                       <td className="px-6 py-4">
                         <div className="text-sm font-semibold text-slate-900 dark:text-white">{product.current_stock}</div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400">{t("inventory.min")} {product.min_stock_level}</div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400">{t("inventory.min")} {product.low_stock_level}</div>
+                        {(product.available_stock ?? product.current_stock) < product.current_stock && (
+                          <div className="text-xs text-slate-500 dark:text-slate-400">
+                            {t("inventory.available")} {product.available_stock}
+                          </div>
+                        )}
                       </td>
                       <td className="px-6 py-4">
-                        <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${color}`}>
+                        <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${STOCK_COLORS[status] ?? ""}`}>
                           {translateOption(stockStatusLabelMap, status)}
                         </span>
+                        {product.needs_restock && (
+                          <span className="mt-1 block w-fit rounded-full bg-purple-100 px-2.5 py-0.5 text-xs font-medium text-purple-700">
+                            {t("inventory.restock")}
+                          </span>
+                        )}
                       </td>
                       <td className="px-6 py-4">
                         {product.is_batch_tracked && productState ? (

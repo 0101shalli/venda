@@ -158,6 +158,30 @@ def _profit_percentage(cost_price: float, selling_price: float) -> float:
     return round((selling_price - cost_price) / cost_price * 100, 2) if cost_price > 0 else 0.0
 
 
+DEFAULT_LOW_STOCK_LEVEL = 10
+
+
+def _stock_info(p: Product) -> dict:
+    """The one definition of stock levels, used by the list, its filters and the totals.
+
+    Units reserved by layaway cannot be sold, so they do not count.
+    """
+    available = p.current_stock - (p.on_hold or 0)
+    low_level = p.min_stock_level if p.min_stock_level > 0 else DEFAULT_LOW_STOCK_LEVEL
+    if available <= 0:
+        status = "Out of Stock"
+    elif available <= low_level:
+        status = "Low Stock"
+    else:
+        status = "In Stock"
+    return {
+        "available_stock": available,
+        "low_stock_level": low_level,
+        "stock_status": status,
+        "needs_restock": available <= max(0, p.reorder_point),
+    }
+
+
 def _product_to_dict(p: Product, session=None) -> dict:
     batch_info = {}
     if session is not None and p.batch_id:
@@ -192,6 +216,7 @@ def _product_to_dict(p: Product, session=None) -> dict:
         "selling_price": p.selling_price,
         "profit_percentage": _profit_percentage(p.cost_price, p.selling_price),
         "current_stock": p.current_stock,
+        **_stock_info(p),
         "on_hold": p.on_hold or 0,
         "min_stock_level": p.min_stock_level,
         "reorder_point": p.reorder_point,
@@ -2842,14 +2867,10 @@ def get_inventory(category: str = "", stock_status: str = "", state: str = "", s
         product_dicts = [_product_to_dict(p, session) for p in products]
 
         def _matches_stock_status(d: dict) -> bool:
-            if stock_status == "In Stock":
-                return d["current_stock"] > 10
-            if stock_status == "Low Stock":
-                return 0 < d["current_stock"] <= 10
-            if stock_status == "Out of Stock":
-                return d["current_stock"] == 0
             if stock_status == "Restock Needed":
-                return d["current_stock"] < d["reorder_point"]
+                return d["needs_restock"]
+            if stock_status in ("In Stock", "Low Stock", "Out of Stock"):
+                return d["stock_status"] == stock_status
             return stock_status in ("", "All")
 
         def _matches_state(d: dict) -> bool:
@@ -2911,19 +2932,18 @@ def inventory_stats():
         products = session.exec(select(Product)).all()
 
         total_products = len(products)
-        in_stock = sum(1 for p in products if p.current_stock > 10)
-        low_stock = sum(1 for p in products if 0 < p.current_stock <= 10)
-        out_of_stock = sum(1 for p in products if p.current_stock == 0)
+        levels = [_stock_info(p) for p in products]
+        in_stock = sum(1 for l in levels if l["stock_status"] == "In Stock")
+        low_stock = sum(1 for l in levels if l["stock_status"] == "Low Stock")
+        out_of_stock = sum(1 for l in levels if l["stock_status"] == "Out of Stock")
+        restock = sum(1 for l in levels if l["needs_restock"])
         total_value = sum(p.current_stock * p.cost_price for p in products)
         total_retail_value = sum(p.current_stock * p.selling_price for p in products)
 
         today_str = datetime.utcnow().date().isoformat()
         expired_products = 0
         soon_expired = 0
-        restock = 0
         for p in products:
-            if p.current_stock < p.reorder_point:
-                restock += 1
             if p.is_batch_tracked and p.batch_id:
                 batch = session.get(Batch, p.batch_id)
                 if batch and batch.expiry_date:

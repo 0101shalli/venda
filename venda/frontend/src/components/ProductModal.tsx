@@ -32,6 +32,10 @@ export type Product = {
   is_expired?: boolean;
   is_soon_expired?: boolean;
   days_to_expiry?: number | null;
+  available_stock?: number;
+  low_stock_level?: number;
+  stock_status?: string;
+  needs_restock?: boolean;
   state?: string | null;
   bargain_enabled?: boolean;
   min_selling_price?: number | null;
@@ -512,6 +516,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                   min="0"
                 />
                 {errors.min_stock_level && <p className="mt-1 text-xs text-red-500 dark:text-red-400">{errors.min_stock_level}</p>}
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t("product.minstockhint")}</p>
               </div>
 
               <div>
@@ -527,6 +532,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                   min="0"
                 />
                 {errors.reorder_point && <p className="mt-1 text-xs text-red-500 dark:text-red-400">{errors.reorder_point}</p>}
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t("product.reorderhint")}</p>
               </div>
             </div>
           </div>
