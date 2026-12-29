@@ -11,6 +11,9 @@ venda/build/
 .env.local
 .env.development.local
 
+# Initial admin password written on first startup
+venda/backend/credentials/
+
 # IDE configurations and OS files
 .vscode/
 .idea/

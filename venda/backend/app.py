@@ -249,6 +249,26 @@ def _product_to_dict(p: Product, session=None) -> dict:
     }
 
 
+INITIAL_ADMIN_PASSWORD = "admin123"
+
+
+def _save_initial_password() -> None:
+    """Write the first admin password to credentials/initial_password.txt, if not there yet."""
+    # The packaged app unpacks its backend to a temporary folder, so it uses the data folder.
+    base = os.path.dirname(engine.url.database if getattr(sys, "frozen", False) else os.path.abspath(__file__))
+    path = os.path.join(base, "credentials", "initial_password.txt")
+    try:
+        os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+        # Readable by this user only; an existing file is left alone.
+        with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
+            f.write(f"Username: admin\nPassword: {INITIAL_ADMIN_PASSWORD}\n\n"
+                    "This password only works until it is changed at the first sign-in.\n")
+    except FileExistsError:
+        pass
+    except OSError as exc:
+        print(f"Could not save the initial password file: {exc}")
+
+
 @app.on_event("startup")
 def startup_event() -> None:
     create_db_and_tables()
@@ -421,12 +441,14 @@ def startup_event() -> None:
         if not admin:
             admin = User(
                 username="admin",
-                password_hash=get_password_hash("admin123"),
+                password_hash=get_password_hash(INITIAL_ADMIN_PASSWORD),
                 role="admin",
                 is_first_login=True,
             )
             session.add(admin)
             session.commit()
+        if admin.is_first_login:
+            _save_initial_password()
 
         defaults = {
             "currency": "XAF",
