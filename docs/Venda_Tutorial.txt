@@ -1,7 +1,7 @@
 VENDA - GENERAL STORE INVENTORY MANAGEMENT SYSTEM
 STEP-BY-STEP TUTORIAL
 Version 1.0
-Last updated: 11 November 2026
+Last updated: 29 December 2026
 
 This tutorial walks you through installing Venda, setting up a store, adding
 products, making sales, managing users, and using the main features.
@@ -23,6 +23,8 @@ Step 2. Run the setup script:
 
 The script installs Python and Node dependencies and creates the data folder.
 
+On Windows, skip this step: run.bat in Step 3 does it on the first start.
+
 If Python or Node.js is missing, install the required version and run the
 script again:
   - Python 3.10 or newer
@@ -31,11 +33,16 @@ script again:
 Step 3. Start the application:
 
   cd venda
-  ./run.sh
+  ./run.sh          (Windows: run.bat)
+
+After the first installation, Venda also starts without internet. It downloads
+updates only when they are needed, and restarts by itself a part that stops.
 
 Step 4. Open the frontend in your browser:
 
   http://localhost:3000
+
+If another program uses that address, the terminal shows the one to open.
 
 The backend API runs at:
   http://localhost:8000
@@ -49,6 +56,14 @@ Optional: to set up and start in one command:
 Optional: to add sample products during setup:
 
   ./setup.sh --seed
+
+Optional: to start Venda each time the computer starts (Linux):
+
+  ./autostart.sh enable
+
+It prints the address to open. To undo it: ./autostart.sh disable. On Windows,
+put a shortcut to Venda.exe (see Part 14) in the Startup folder: press
+Windows+R and type shell:startup to open it.
 
 
 ===============================================================================
@@ -78,12 +93,17 @@ Step 1. Open Settings from the left sidebar.
 Step 2. In the store profile section, enter:
 
   - Store name
+  - Store description, for example "Phones and accessories" (optional)
+  - Shop unique ID number, for example the tax number (optional)
   - Store logo
   - Contact number 1
   - Contact number 2
   - Email address
   - Website
   - Physical location
+
+The description and ID number are printed directly under the store name on
+receipts and all other documents.
 
 Step 3. Choose the currency. The default is XAF.
 
@@ -103,8 +123,15 @@ Enable only the features the store uses.
 
 Step 6. If using a receipt printer, set:
 
-  - Printer type: file, network, usb, serial, or dummy
-  - Printer device: device path, host:port, vid:pid, or port:baud
+  - Printer type: "Installed printer" is recommended, on Windows and Linux.
+    Choose the printer from the list.
+  - Other types (file, network, usb, serial) need the device: device path,
+    host:port, vid:pid, or port:baud. "Dummy" prints nothing.
+
+Print a test page to check it.
+
+Receipts, labels, and reports are printed in the language the app is using at
+that moment. To print in French, switch the app to French first.
 
 Step 7. Test a sale and confirm the receipt is printed or saved correctly.
 
@@ -153,7 +180,8 @@ stock status, state, or text.
 Step 8. Use stock adjustment to record restocks, damage, corrections, or
 returns. Each adjustment is recorded in inventory history.
 
-Step 9. Use the label/barcode tools to print product labels.
+Step 9. Use Print Labels to print barcode labels, on an A4 sheet or on the POS
+printer.
 
 Tip: load sample products with:
 
@@ -327,7 +355,13 @@ Step 3. Review:
 
 Step 4. Use the insights to plan stock, staffing, and promotions.
 
-Step 5. Export reports when needed from the available export controls.
+Step 5. Open the financial reports on the same page to see the income statement,
+balance sheet, cash flow, profitability, and receivables. Choose the period.
+
+Step 6. Add entries for money that does not pass through sales, such as rent,
+salaries, or a loan, so that the reports are complete.
+
+Step 7. Print the reports or export them to CSV.
 
 
 ===============================================================================
@@ -389,6 +423,10 @@ Step 3. Create a lending account for the customer. Enter:
   - Government ID type and number
   - ID front and back images
   - Maximum lending amount
+
+Venda checks, without internet, that the pictures show an ID document of the
+chosen type. If a good picture is refused, take a sharper one, or ask an admin
+to accept it.
 
 Step 4. Save the account.
 
@@ -494,13 +532,16 @@ Step 2. Copy the database and encryption key from the data directory:
     %APPDATA%\GeneralStoreIMS\store_data.db
     %APPDATA%\GeneralStoreIMS\encryption.key
 
+If the folder also contains store_data_v1.db, copy it too: it is the database
+in use when Venda 2 is installed on the same computer.
+
 Step 3. Store the copies in a safe, access-controlled location.
 
 Restore:
 
 Step 1. Stop Venda.
 
-Step 2. Replace store_data.db and encryption.key with the backup copies.
+Step 2. Replace the same files with the backup copies.
 
 Step 3. Start Venda and verify products, sales, users, and payment settings.
 
@@ -512,6 +553,9 @@ actions because they are destructive.
 ===============================================================================
 PART 14 - BUILD A DESKTOP VERSION
 ===============================================================================
+
+The desktop version runs on computers without Python or Node.js. The build
+tests the finished app and stops if something in it does not work.
 
 Linux:
 
@@ -527,16 +571,18 @@ Step 3. Build:
 
 Step 4. Find the outputs in dist/:
 
-  Venda
-  venda.sh
-  venda-linux-x86_64.tar.gz
+  Venda/                       the app
+  venda-linux-x86_64.tar.gz    the same folder, to share
 
 Step 5. Run:
 
-  ./dist/venda.sh
+  ./dist/Venda/venda.sh
 
-To share, distribute the tar.gz archive. The recipient extracts it and runs
-./venda.sh.
+It opens in the browser. To share it, send the tar.gz archive. The recipient
+extracts it and runs venda.sh in the Venda folder.
+
+The recipient's Linux must be at least as recent as yours. For older computers,
+use the package from GitHub Actions (see below).
 
 Windows:
 
@@ -554,14 +600,21 @@ Step 4. Build:
 
 Step 5. Find the outputs in dist\:
 
-  Venda.exe
-  Venda.bat
-  venda-windows-x86_64.zip
+  Venda\                        the app
+  venda-windows-x86_64.zip      the same folder, to share
 
-Step 6. Run Venda.exe or Venda.bat.
+Step 6. Run dist\Venda\Venda.exe.
 
-To get a Windows build from Linux, use the GitHub Actions workflow in
-.github/workflows/build-desktop.yml.
+To share it, send the zip. The recipient must extract all of it first, then run
+Venda.exe in the Venda folder.
+
+To get both packages without a Windows computer, use GitHub Actions:
+
+Step 1. On GitHub, open the repository and choose Actions > Build desktop
+packages > Run workflow.
+
+Step 2. When it has finished, download venda-linux and venda-windows from the
+Artifacts section of that run.
 
 
 ===============================================================================
@@ -585,11 +638,18 @@ Camera does not work
   Allow camera permission, close other camera apps, and use localhost or HTTPS.
 
 Printer does not print
-  Check printer type/device, cable or network connection, and device
-  permissions.
+  In Settings, choose "Installed printer" and print a test page. Check printer
+  type/device, cable or network connection, and device permissions.
 
-Desktop window does not open on Linux
-  Install GTK/WebKit packages or set BROWSER=true to use the browser.
+The Windows app does not start
+  Extract the whole zip first. The reason is in venda.log, in
+  %APPDATA%\GeneralStoreIMS.
+
+The Windows app opens in the browser instead of a window
+  Install the Microsoft Edge WebView2 Runtime. Venda works in both cases.
+
+The Linux app reports that GLIBC was not found
+  Use the package from GitHub Actions (see Part 14).
 
 Payment fails
   Check the active gateway, environment, credentials, internet connection, and
