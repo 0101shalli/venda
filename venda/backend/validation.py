@@ -93,6 +93,22 @@ def clean_number(value, label: str, minimum: float | None = 0, maximum: float | 
     return int(number) if whole else number
 
 
+_PRINTER_DEVICES = {
+    "network": (r"[A-Za-z0-9._-]+(?::\d{1,5})?", "192.168.1.20:9100"),
+    "usb": (r"[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}", "04b8:0202"),
+    "serial": (r"(?:COM\d+|/dev/[^\s:]+)(?::\d+)?", "COM3:9600 or /dev/ttyUSB0:9600"),
+}
+
+
+def clean_printer_device(value, printer_type: str) -> str:
+    """The address of a printer, in the form its connection type needs."""
+    text = clean_text(value)
+    pattern, example = _PRINTER_DEVICES.get(printer_type, ("", ""))
+    if text and pattern and not re.fullmatch(pattern, text, re.I):
+        _fail(f"The printer device is not valid for this printer type (example: {example})")
+    return text
+
+
 def clean_profile(body: dict) -> dict:
     """Check the contact fields of a user profile, keeping only the known ones."""
     checks = {

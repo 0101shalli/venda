@@ -9,7 +9,7 @@ import sys
 import threading
 import uuid
 import webbrowser
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 try:
     import webview
@@ -29,14 +29,14 @@ try:
     from .database import create_db_and_tables, get_session, engine
     from .models import User, Product, Batch, InventoryTransaction, Sale, SaleItem, SystemSetting, UserSession, ActivityLog, StoreCredit, LendingAccount, BorrowCard, BorrowCardItem, PaymentGateway, PaymentTransaction
     from . import access, payments, validation
-    from .utils import print_receipt_with_timeout
+    from .utils import build_receipt, list_system_printers, print_receipt_with_timeout
 except (ImportError, SystemError):
     from database import create_db_and_tables, get_session, engine
     from models import User, Product, Batch, InventoryTransaction, Sale, SaleItem, SystemSetting, UserSession, ActivityLog, StoreCredit, LendingAccount, BorrowCard, BorrowCardItem, PaymentGateway, PaymentTransaction
     import access
     import payments
     import validation
-    from utils import print_receipt_with_timeout
+    from utils import build_receipt, list_system_printers, print_receipt_with_timeout
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
@@ -407,7 +407,7 @@ def startup_event() -> None:
             "store_website": "",
             "store_location": "",
             "barcode_scanner_disabled": "false",
-            "printer_type": "file",
+            "printer_type": "system",
             "printer_device": "",
             "bargain_enabled": "false",
             "system_logs_enabled": "true",
@@ -636,7 +636,7 @@ def get_settings(request: Request):
         store_website = _get_setting(session, "store_website") or ""
         store_location = _get_setting(session, "store_location") or ""
         barcode_scanner_disabled = _get_setting(session, "barcode_scanner_disabled") or "false"
-        printer_type = _get_setting(session, "printer_type") or "file"
+        printer_type = _get_setting(session, "printer_type") or "system"
         printer_device = _get_setting(session, "printer_device") or ""
         bargain_enabled = _get_setting(session, "bargain_enabled") or "false"
         system_logs_enabled = _get_setting(session, "system_logs_enabled") or "true"
@@ -675,7 +675,12 @@ def update_settings(request: Request, body: dict):
     ):
         if field in body:
             body[field] = check(body[field], label)
+    if "printer_type" in body and body["printer_type"] not in PRINTER_TYPES:
+        raise HTTPException(status_code=400, detail="Unknown printer type")
     with get_session() as session:
+        if "printer_device" in body:
+            printer_type = body.get("printer_type") or _get_setting(session, "printer_type") or "system"
+            body["printer_device"] = validation.clean_printer_device(body["printer_device"], printer_type)
         if "currency" in body:
             _set_setting(session, "currency", str(body["currency"]))
         if "receipt_printing" in body:
@@ -1676,6 +1681,137 @@ def get_sales():
         return result
 
 
+def _print_receipt(receipt: dict, printer: tuple[str, str] | None = None) -> None:
+    """Print a receipt with the store's branding; raises HTTP 503 if it fails.
+
+    `printer` is (type, device); the printer saved in Settings when left out.
+    """
+    with get_session() as session:
+        def setting(key: str) -> str:
+            return (_get_setting(session, key) or "").strip()
+
+        store = {
+            "name": setting("store_name"),
+            "logo": setting("store_logo"),
+            "contacts": [
+                v for v in (
+                    setting("store_location"),
+                    " / ".join(c for c in (setting("store_contact1"), setting("store_contact2")) if c),
+                    setting("store_email"),
+                    setting("store_website"),
+                ) if v
+            ],
+        }
+        printer_type, printer_device = printer or (setting("printer_type") or "system", setting("printer_device"))
+
+    # Printing takes seconds, so the database session is closed by now.
+    result = print_receipt_with_timeout(build_receipt(store, receipt), printer_type, printer_device)
+    if not result["success"]:
+        raise HTTPException(status_code=503, detail=result["error"])
+
+
+@app.get("/api/printers")
+def get_printers():
+    return {"printers": list_system_printers()}
+
+
+class ReceiptItem(BaseModel):
+    name: str
+    detail: str = ""
+    total: str = ""
+
+
+class ReceiptPrintRequest(BaseModel):
+    title: str = ""
+    info: list[tuple[str, str]] = []
+    items: list[ReceiptItem] = []
+    totals: list[tuple[str, str]] = []
+    barcode: str = ""
+    footer: str = ""
+
+
+@app.post("/api/print/receipt")
+def print_receipt(body: ReceiptPrintRequest):
+    _print_receipt(body.dict())
+    return {"message": "Receipt printed"}
+
+
+PRINTER_TYPES = ("system", "cups", "file", "network", "usb", "serial", "dummy")
+
+
+class PrinterTestRequest(BaseModel):
+    printer_type: str = "system"
+    printer_device: str = ""
+
+
+@app.post("/api/print/test")
+def print_test_page(request: Request, body: PrinterTestRequest):
+    """Print a test page on the given printer, so it can be tried before saving."""
+    if body.printer_type not in PRINTER_TYPES:
+        raise HTTPException(status_code=400, detail="Unknown printer type")
+    device = validation.clean_printer_device(body.printer_device, body.printer_type)
+    _print_receipt({
+        "title": "PRINTER TEST",
+        "info": [
+            ["Date", datetime.now().strftime("%Y-%m-%d %H:%M")],
+            ["Printer", device or "Default"],
+            ["User", request.state.caller["username"]],
+        ],
+        "items": [{"name": "Sample item", "detail": "2 x 500.00", "total": "1,000.00"}],
+        "totals": [["TOTAL", "1,000.00"]],
+        "barcode": "7501234567893",
+        "footer": "If you can read this, the printer works.",
+    }, (body.printer_type, device))
+    return {"message": "Test page printed"}
+
+
+@app.post("/api/sales/{sale_id}/receipt")
+def print_sale_receipt(sale_id: int):
+    """Print a new sale's receipt, if automatic receipts are enabled.
+
+    Separate from recording the sale so a slow printer never delays checkout.
+    """
+    with get_session() as session:
+        if (_get_setting(session, "receipt_printing") or "false") != "true":
+            return {"printed": False}
+        sale = session.get(Sale, sale_id)
+        if not sale:
+            raise HTTPException(status_code=404, detail="Sale not found")
+        cashier = session.get(User, sale.cashier_id)
+        currency = _get_setting(session, "currency") or "XAF"
+        items = []
+        for item in session.exec(select(SaleItem).where(SaleItem.sale_id == sale.id)).all():
+            product = session.get(Product, item.product_id)
+            name = product.name if product else "Item"
+            quantity, price = item.quantity, item.unit_price
+            if item.is_bulk and item.bulk_units and item.bulk_quantity:
+                name, quantity = f"{name} (BULK)", item.bulk_units
+                price = round(item.unit_price * item.bulk_quantity, 2)
+                # unit_price was rounded when stored; prefer the exact pack price.
+                if product and abs(product.bulk_price - price) <= 0.01 * item.bulk_quantity:
+                    price = product.bulk_price
+            items.append({
+                "name": name,
+                "detail": f"{quantity} x {price:,.2f}",
+                "total": f"{quantity * price:,.2f}",
+            })
+        # Timestamps are stored in UTC; the customer expects local time.
+        local_time = sale.timestamp.replace(tzinfo=timezone.utc).astimezone()
+        receipt = {
+            "info": [
+                ["Invoice", sale.invoice_number],
+                ["Date", local_time.strftime("%Y-%m-%d %H:%M")],
+                ["Cashier", cashier.username if cashier else "N/A"],
+                ["Payment", sale.payment_method],
+            ],
+            "items": items,
+            "totals": [["TOTAL", f"{currency} {sale.total_amount:,.2f}"]],
+            "footer": "THANK YOU!",
+        }
+    _print_receipt(receipt)
+    return {"printed": True}
+
+
 def _record_sale(
     request: Request,
     payment_method: str,
@@ -1683,7 +1819,7 @@ def _record_sale(
     items: list,
     on_sale_created=None,
 ) -> dict:
-    """Create a sale, decrement stock and print the receipt.
+    """Create a sale and decrement stock.
 
     Shared by POST /api/sales and the mobile money flow, which records the sale
     only once the gateway confirms the payment. `on_sale_created(session, sale)`
@@ -1691,8 +1827,6 @@ def _record_sale(
     """
     if not items:
         raise HTTPException(status_code=400, detail="No items in the sale")
-
-    receipt_text = None
 
     with get_session() as session:
         # Find the actual cashier
@@ -1816,9 +1950,6 @@ def _record_sale(
 
         invoice = f"INV-{int(datetime.utcnow().timestamp() * 1000)}"
         currency = _get_setting(session, "currency") or "XAF"
-        receipt_printing = _get_setting(session, "receipt_printing") or "false"
-        printer_type = _get_setting(session, "printer_type") or "file"
-        printer_device = _get_setting(session, "printer_device") or ""
         sale = Sale(
             invoice_number=invoice,
             total_amount=total,
@@ -1837,53 +1968,6 @@ def _record_sale(
                                  bulk_quantity=si.get("bulk_quantity", 0)))
         session.commit()
 
-        if receipt_printing == "true":
-            store_name = (_get_setting(session, "store_name") or "").strip() or "GENERAL STORE"
-            store_logo = (_get_setting(session, "store_logo") or "").strip()
-            store_contact = "; ".join(
-                v
-                for v in [
-                    (_get_setting(session, "store_contact1") or "").strip(),
-                    (_get_setting(session, "store_contact2") or "").strip(),
-                    (_get_setting(session, "store_email") or "").strip(),
-                    (_get_setting(session, "store_website") or "").strip(),
-                    (_get_setting(session, "store_location") or "").strip(),
-                ]
-                if v
-            )
-            lines = []
-            lines.append("=" * 32)
-            lines.append(f"       {store_name[:24]}")
-            lines.append("=" * 32)
-            if store_contact:
-                lines.append(store_contact[:32])
-                lines.append("-" * 32)
-            lines.append(f"Invoice: {invoice}")
-            lines.append(f"Date: {datetime.utcnow().strftime('%Y-%m-%d %H:%M')}")
-            lines.append(f"Cashier: {cashier.username if cashier else 'N/A'}")
-            lines.append(f"Payment: {payment_method}")
-            lines.append("-" * 32)
-            for d in item_details:
-                if d.get("is_bulk"):
-                    name = f"{d['name'][:14]} (BULK)"
-                    display_qty = d.get("bulk_units") or 1
-                    pack_price = d.get("bulk_pack_price") or d["price"]
-                    lines.append(f"{name:<20} {display_qty:>3} x {currency} {pack_price:>10.2f}")
-                    lines.append(f"{'':>24} {currency} {d['line_total']:>10.2f}")
-                else:
-                    lines.append(f"{d['name'][:20]:<20} {d['qty']:>3} x {currency} {d['price']:>10.2f}")
-                    lines.append(f"{'':>24} {currency} {d['line_total']:>10.2f}")
-            lines.append("-" * 32)
-            lines.append(f"{'TOTAL':>24} {currency} {total:>10.2f}")
-            lines.append("=" * 32)
-            lines.append("       THANK YOU!")
-            lines.append("=" * 32)
-            receipt_text = "\n".join(lines)
-
-        print_status = None
-        if receipt_text:
-            print_status = print_receipt_with_timeout(receipt_text, printer_type, printer_device)
-
         actor, actor_id = _request_actor(request, session, cashier.username if cashier else "")
         item_summary = ", ".join(f"{d['name']} x{d['qty']}" for d in item_details)
         log_activity(
@@ -1899,8 +1983,6 @@ def _record_sale(
             "invoice_number": invoice,
             "total_amount": total,
             "message": "Sale completed",
-            "receipt_printed": (print_status or {}).get("success") if print_status else None,
-            "receipt_error": (print_status or {}).get("error") if print_status else None,
         }
 
 

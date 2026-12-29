@@ -160,6 +160,9 @@ const translations: Record<Lang, Record<string, string>> = {
     "settings.refundupdated": "Refund / store credit feature updated!",
     "settings.lendingupdated": "Lending feature updated!",
     "settings.cashtenderingupdated": "Cash tendering setting updated!",
+    "settings.testprint": "Test print",
+    "settings.testprint.ok": "Test page printed. If it looks right, save this printer.",
+    "settings.testprint.failed": "Test page not printed",
     "settings.printer.file": "File / Device",
     "settings.printer.network": "Network (host:port)",
     "settings.printer.usb": "USB (vid:pid)",
@@ -675,6 +678,9 @@ const translations: Record<Lang, Record<string, string>> = {
     "validation.bulk": "Enter a bulk quantity above 1 and a bulk price",
     "validation.imagetype": "This file is not a valid picture. Use a JPG or PNG file.",
     "validation.imagesize": "This picture is too large. The limit is 10 MB.",
+    "settings.printer.system": "Installed printer (Windows, Linux) - recommended",
+    "settings.printer.default": "System default printer",
+    "settings.printer.missing": "not found",
 
     // --- User Management ---
     "users.title": "User Management",
@@ -1203,6 +1209,9 @@ const translations: Record<Lang, Record<string, string>> = {
     "settings.refundupdated": "Fonction de remboursement / crédit magasin mise à jour !",
     "settings.lendingupdated": "Fonction de prêts mise à jour !",
     "settings.cashtenderingupdated": "Paramètre d'encaissement en espèces mis à jour !",
+    "settings.testprint": "Test d'impression",
+    "settings.testprint.ok": "Page de test imprimée. Si elle est correcte, enregistrez cette imprimante.",
+    "settings.testprint.failed": "Page de test non imprimée",
     "settings.printer.file": "Fichier / Appareil",
     "settings.printer.network": "Réseau (hôte:port)",
     "settings.printer.usb": "USB (vid:pid)",
@@ -1718,6 +1727,9 @@ const translations: Record<Lang, Record<string, string>> = {
     "validation.bulk": "Saisissez une quantité en gros supérieure à 1 et un prix de gros",
     "validation.imagetype": "Ce fichier n'est pas une image valide. Utilisez un fichier JPG ou PNG.",
     "validation.imagesize": "Cette image est trop volumineuse. La limite est de 10 Mo.",
+    "settings.printer.system": "Imprimante installée (Windows, Linux) - recommandé",
+    "settings.printer.default": "Imprimante par défaut du système",
+    "settings.printer.missing": "introuvable",
 
     // --- User Management ---
     "users.title": "Gestion des utilisateurs",

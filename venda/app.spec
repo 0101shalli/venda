@@ -3,13 +3,14 @@
 import sys
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_submodules
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 ROOT = Path(SPECPATH).resolve()
 IS_WINDOWS = sys.platform == "win32"
 
 hiddenimports = collect_submodules("uvicorn")
 hiddenimports += collect_submodules("passlib.handlers")
+hiddenimports += ["windows_printing"]  # imported only when running on Windows
 if IS_WINDOWS:
     hiddenimports += ["webview.platforms.winforms", "webview.platforms.edgechromium"]
 elif sys.platform == "darwin":
@@ -21,7 +22,10 @@ a = Analysis(
     [str(ROOT / "backend" / "app.py")],
     pathex=[str(ROOT / "backend")],
     binaries=[],
-    datas=[(str(ROOT / "frontend" / "dist"), "frontend/dist")],
+    datas=[
+        (str(ROOT / "frontend" / "dist"), "frontend/dist"),
+        *collect_data_files("escpos"),
+    ],
     hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},

@@ -4,6 +4,7 @@ import ScanToast from "../components/ScanToast";
 import { useCurrency } from "../context/CurrencyContext";
 import { useLanguage } from "../context/LanguageContext";
 import { getAuth } from "../services/auth";
+import { printReceipt } from "../utils/receipt";
 import { useKeyboardScanner } from "../hooks/useKeyboardScanner";
 
 type CartItem = ProductInfo & { quantity: number; bargainPrice?: number; bargainType?: "auto" | "manual" };
@@ -1117,6 +1118,7 @@ export default function SalesTerminal() {
   const [checkoutStatus, setCheckoutStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [toast, setToast] = useState<{ type: "success" | "error"; message: string; title?: string } | null>(null);
+  const [printingPreview, setPrintingPreview] = useState(false);
   const [receiptPreview, setReceiptPreview] = useState<{
     invoice: string;
     lines: ReceiptLine[];
@@ -1336,16 +1338,58 @@ export default function SalesTerminal() {
           : {}),
       });
 
-      if (data.receipt_printed === true) {
-        showToast("success", `${t("sales.receiptprinted")} (${data.invoice_number})`);
-      } else if (data.receipt_printed === false) {
-        showToast("error", `${t("sales.receiptnotprinted")}: ${data.receipt_error || t("sales.printernotavailable")}`);
-      }
+      printSaleReceipt(data.id);
 
       setTimeout(() => setCheckoutStatus("idle"), 3000);
     } catch (err: any) {
       setCheckoutStatus("error");
       setErrorMessage(err.message || t("sales.checkouterror"));
+    }
+  };
+
+  // Runs after the sale is saved, so a slow or missing printer never blocks checkout.
+  const printSaleReceipt = async (saleId: number) => {
+    try {
+      const res = await fetch(`/api/sales/${saleId}/receipt`, { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || t("sales.printernotavailable"));
+      if (data.printed) showToast("success", t("sales.receiptprinted"));
+    } catch (err: any) {
+      showToast("error", `${t("sales.receiptnotprinted")}: ${err.message}`);
+    }
+  };
+
+  // Prints the receipt on screen, whether or not automatic printing is on.
+  const printPreview = async () => {
+    if (!receiptPreview) return;
+    const { cashGiven: given, change } = receiptPreview;
+    setPrintingPreview(true);
+    try {
+      await printReceipt({
+        info: [
+          [t("sales.invoice"), receiptPreview.invoice],
+          [t("sales.date"), receiptPreview.date],
+          [t("sales.cashier"), receiptPreview.cashierName || "N/A"],
+          [t("sales.payment"), receiptPreview.payment],
+        ],
+        items: receiptPreview.lines.map((l) => ({
+          name: l.bulk ? `${l.name} (${t("sales.bulk")})` : l.name,
+          detail: `${l.quantity} x ${formatPrice(l.price)}`,
+          total: formatPrice(l.totalPrice),
+        })),
+        totals: [
+          [t("sales.total"), formatPrice(receiptPreview.total)],
+          ...(receiptPreview.payment === "Cash" && given != null
+            ? ([[t("sales.cashgiven"), formatPrice(given)], [t("sales.balance"), formatPrice(change ?? 0)]] as [string, string][])
+            : []),
+        ],
+        footer: t("sales.thankyou"),
+      });
+      showToast("success", t("sales.receiptprinted"));
+    } catch (err: any) {
+      showToast("error", `${t("sales.receiptnotprinted")}: ${err.message}`);
+    } finally {
+      setPrintingPreview(false);
     }
   };
 
@@ -1475,6 +1519,16 @@ export default function SalesTerminal() {
               <div className="my-2 text-center">{"=".repeat(34)}</div>
               <div className="text-center font-bold">{t("sales.thankyou")}</div>
             </div>
+          </div>
+          <div className="px-4 pt-3">
+            <button
+              type="button"
+              onClick={printPreview}
+              disabled={printingPreview}
+              className="w-full rounded-xl bg-indigo-600 dark:bg-sky-500 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 dark:hover:bg-sky-600 disabled:opacity-50"
+            >
+              {printingPreview ? t("orders.printing") : t("common.print")}
+            </button>
           </div>
           <div className="px-4 py-2 text-center text-[10px] text-slate-400 dark:text-slate-500 border-t border-slate-100 dark:border-slate-800">
             {t("sales.press")} <kbd className="rounded bg-slate-100 dark:bg-slate-800 px-1">Esc</kbd> {t("sales.orclickclose")}
@@ -1708,6 +1762,7 @@ export default function SalesTerminal() {
               cashierName: auth?.username || "",
             });
             showToast("success", t("sales.momo.success.desc"), t("sales.momo.success"));
+            if (sale.id) printSaleReceipt(sale.id);
           }}
           showToast={showToast}
           t={t}

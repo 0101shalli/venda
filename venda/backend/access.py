@@ -52,6 +52,8 @@ _GROUPS = {
         GET  /api/payments/momo/{payment_id}
         GET  /api/sales
         POST /api/sales
+        POST /api/sales/{sale_id}/receipt
+        POST /api/print/receipt
         POST /api/refunds
         GET  /api/credits
         GET  /api/credits/lookup
@@ -97,6 +99,8 @@ _GROUPS = {
     ADMIN: """
         PUT  /api/settings
         PUT  /api/settings/profit-default
+        GET  /api/printers
+        POST /api/print/test
         GET  /api/payment-gateways
         GET  /api/payment-gateways/providers
         POST /api/payment-gateways

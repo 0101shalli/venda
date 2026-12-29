@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import JsBarcode from "jsbarcode";
 import { barcodeFormat } from "../utils/barcode";
+import { printReceipt } from "../utils/receipt";
 import translations from "../i18n/translations";
 
 export function getLang(): "en" | "fr" {
@@ -132,72 +133,24 @@ export const CREDIT_STATUS_LABEL: Record<StoreCredit["status"], string> = {
 };
 
 export async function printCreditCard(credit: StoreCredit, amountText: string): Promise<{ success: boolean; message: string }> {
+  const t = getT();
+  const info: [string, string][] = [
+    [t("credits.client"), credit.client_name],
+    [t("credits.address"), credit.client_address || "-"],
+    [t("credits.product"), credit.product_name],
+    [t("credits.status"), t(`credits.status.${credit.status}`)],
+  ];
+  if (credit.expiry_date) info.push([t("credits.expires"), credit.expiry_date]);
   try {
-    const branding = await fetchStoreBranding();
-    const t = getT();
-    const exp = credit.expiry_date || "";
-    const win = window.open("", "_blank", "width=420,height=400");
-    if (!win) {
-      return { success: false, message: "Could not open the print window. Please allow pop-ups." };
-    }
-    const logoHtml = printBrandingHeaderHtml(branding.storeLogo);
-    const footerHtml = printBrandingFooterHtml(branding);
-    const statusMap: Record<string, string> = {
-      unclaimed: t("credits.status.unclaimed"),
-      unavailable: t("credits.status.unavailable"),
-      claimed: t("credits.status.claimed"),
-      cancelled: t("credits.status.cancelled"),
-    };
-    const status = statusMap[credit.status] || credit.status;
-    win.document.write(`<!DOCTYPE html><html><head><title>${t("sidebar.sales")}</title></head>
-      <body style="margin:0;padding:16px;font-family:Arial,Helvetica,sans-serif;">
-        <div style="border:2px solid #111;border-radius:16px;padding:20px 24px;max-width:340px;">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #111;padding-bottom:8px;">
-            <div>
-              ${logoHtml}
-            </div>
-            <div style="text-align:right;">
-              <div style="font-size:16px;font-weight:bold;color:#111;">${t("credits.title")}</div>
-              <div style="font-size:9px;color:#555;">${branding.storeName}</div>
-            </div>
-          </div>
-          <div style="display:flex;justify-content:space-between;align-items:flex-end;padding-top:14px;">
-            <div style="font-size:11px;color:#333;line-height:1.6;">
-              <div><strong>${t("credits.client")}:</strong> ${credit.client_name}</div>
-              <div><strong>${t("credits.address")}:</strong> ${credit.client_address || "—"}</div>
-              <div><strong>${t("credits.product")}:</strong> ${credit.product_name}</div>
-              <div><strong>${t("credits.status")}:</strong> <span style="font-weight:bold;color:${
-                credit.status === "claimed" ? "#059669" : credit.status === "cancelled" ? "#dc2626" : "#0f172a"
-              };">${status}</span></div>
-            </div>
-            <div style="text-align:right;">
-              <div style="font-size:9px;color:#888;">${t("credits.value")}</div>
-              <div style="font-size:24px;font-weight:bold;color:#111;">${amountText}</div>
-            </div>
-          </div>
-          <div style="margin-top:14px;text-align:center;">
-            <svg id="credit-barcode"></svg>
-            <div style="font-size:10px;font-family:monospace;letter-spacing:2px;">${credit.credit_code}</div>
-          </div>
-          <div style="margin-top:10px;font-size:8px;color:#888;text-align:center;">${exp ? `${t("credits.expires")} ${exp} · ` : ""}${t("credits.present")}</div>
-          ${footerHtml}
-        </div>
-      </body></html>`);
-    win.document.close();
-    const svg = win.document.getElementById("credit-barcode") as unknown as SVGSVGElement;
-    if (svg) {
-      JsBarcode(svg, credit.credit_code, {
-        format: barcodeFormat(credit.credit_code),
-        width: 1.6,
-        height: 46,
-        displayValue: false,
-        background: "#FFFFFF",
-        lineColor: "#000000",
-      });
-    }
-    win.print();
-    return { success: true, message: "Credit card sent to printer." };
-  } catch {
-    return { success: false, message: "Printing failed. Please try again." };
+    await printReceipt({
+      title: t("credits.title"),
+      info,
+      totals: [[t("credits.value"), amountText]],
+      barcode: credit.credit_code,
+      footer: t("credits.present"),
+    });
+    return { success: true, message: t("sales.receiptprinted") };
+  } catch (err: any) {
+    return { success: false, message: `${t("sales.receiptnotprinted")}: ${err.message}` };
   }
 }

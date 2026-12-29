@@ -66,3 +66,5 @@ uvicorn==0.23.0
 uvloop==0.22.1 ; sys_platform != "win32"
 watchfiles==1.2.0
 websockets==16.0
+pyserial==3.5  # serial (COM port) receipt printers
+pyusb==1.2.1  # direct USB receipt printers

@@ -4,6 +4,7 @@ import { useCurrency } from "../context/CurrencyContext";
 import { useLanguage } from "../context/LanguageContext";
 import { downloadFile, getAuth } from "../services/auth";
 import MobilePaymentSettings from "../components/MobilePaymentSettings";
+import { printTestPage } from "../utils/receipt";
 import { firstError, isEmail, isPersonName, isPhone, isSocial, isWebsite, readImage } from "../utils/validation";
 
 function DatabaseTile({
@@ -112,6 +113,7 @@ export default function SettingsPage() {
   const [printerType, setPrinterType] = useState("file");
   const [printerDevice, setPrinterDevice] = useState("");
   const [printerSaving, setPrinterSaving] = useState(false);
+  const [printers, setPrinters] = useState<{ name: string; is_default: boolean }[]>([]);
 
   const [storeName, setStoreName] = useState("");
   const [storeLogo, setStoreLogo] = useState("");
@@ -173,7 +175,8 @@ export default function SettingsPage() {
         setRefundFeatureEnabled(data.refund_feature_enabled === "true");
         setLendingEnabled(data.lending_enabled === "true");
         setCashTenderingEnabled(data.cash_tendering_enabled === "true");
-        setPrinterType(data.printer_type || "file");
+        // "cups" is the older name of the installed printer option.
+        setPrinterType(data.printer_type === "cups" ? "system" : data.printer_type || "system");
         setPrinterDevice(data.printer_device || "");
         setStoreName(data.store_name || "");
         setStoreLogo(data.store_logo || "");
@@ -191,6 +194,14 @@ export default function SettingsPage() {
         if (data.value !== undefined) setDefaultProfit(data.value);
         setBulkProfit(data.value || 0);
       })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (auth?.role !== "admin") return;
+    fetch("/api/printers")
+      .then((res) => res.json())
+      .then((data) => setPrinters(data.printers || []))
       .catch(() => {});
   }, []);
 
@@ -406,6 +417,23 @@ export default function SettingsPage() {
       setProfitMessage({ type: "error", text: err.message });
     } finally {
       setBulkProfitSaving(false);
+    }
+  };
+
+  const [printerTest, setPrinterTest] = useState<{ ok: boolean; text: string } | null>(null);
+  const [printerTesting, setPrinterTesting] = useState(false);
+
+  // Tests the printer chosen on screen, saved or not.
+  const handlePrinterTest = async () => {
+    setPrinterTesting(true);
+    setPrinterTest(null);
+    try {
+      await printTestPage(printerType, printerDevice);
+      setPrinterTest({ ok: true, text: t("settings.testprint.ok") });
+    } catch (err: any) {
+      setPrinterTest({ ok: false, text: `${t("settings.testprint.failed")}: ${err.message}` });
+    } finally {
+      setPrinterTesting(false);
     }
   };
 
@@ -805,9 +833,13 @@ export default function SettingsPage() {
                 <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">{t("settings.printertype")}</label>
                 <select
                   value={printerType}
-                  onChange={(e) => setPrinterType(e.target.value)}
+                  onChange={(e) => {
+                    setPrinterType(e.target.value);
+                    setPrinterDevice("");
+                  }}
                   className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
                 >
+                  <option value="system">{t("settings.printer.system")}</option>
                   <option value="file">{t("settings.printer.file")}</option>
                   <option value="network">{t("settings.printer.network")}</option>
                   <option value="usb">{t("settings.printer.usb")}</option>
@@ -817,21 +849,37 @@ export default function SettingsPage() {
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">{t("settings.printerdevice")}</label>
-                <input
-                  type="text"
-                  value={printerDevice}
-                  onChange={(e) => setPrinterDevice(e.target.value)}
-                  placeholder={
-                    printerType === "network"
-                      ? "e.g. 192.168.1.20:9100"
-                      : printerType === "usb"
-                      ? "e.g. 04b8:0202"
-                      : printerType === "serial"
-                      ? "e.g. /dev/ttyUSB0:9600"
-                      : "e.g. USB001 or /dev/usb/lp0"
-                  }
-                  className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
-                />
+                {printerType === "system" ? (
+                  <select
+                    value={printerDevice}
+                    onChange={(e) => setPrinterDevice(e.target.value)}
+                    className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 outline-none"
+                  >
+                    <option value="">{t("settings.printer.default")}</option>
+                    {printerDevice && !printers.some((p) => p.name === printerDevice) && (
+                      <option value={printerDevice}>{printerDevice} ({t("settings.printer.missing")})</option>
+                    )}
+                    {printers.map((p) => (
+                      <option key={p.name} value={p.name}>{p.name}{p.is_default ? " ★" : ""}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    value={printerDevice}
+                    onChange={(e) => setPrinterDevice(e.target.value)}
+                    placeholder={
+                      printerType === "network"
+                        ? "e.g. 192.168.1.20:9100"
+                        : printerType === "usb"
+                        ? "e.g. 04b8:0202"
+                        : printerType === "serial"
+                        ? "e.g. COM3:9600 (Windows) or /dev/ttyUSB0:9600"
+                        : "e.g. LPT1 (Windows) or /dev/usb/lp0"
+                    }
+                    className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
+                  />
+                )}
                 <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
                   {t("settings.printerleaveempty")}
                 </p>
@@ -845,7 +893,10 @@ export default function SettingsPage() {
                       headers: { "Content-Type": "application/json" },
                       body: JSON.stringify({ printer_type: printerType, printer_device: printerDevice }),
                     });
-                    if (!res.ok) throw new Error(t("settings.failedprinter"));
+                    if (!res.ok) {
+                      const data = await res.json().catch(() => ({}));
+                      throw new Error(typeof data.detail === "string" ? data.detail : t("settings.failedprinter"));
+                    }
                     setSaveMessage({ type: "success", text: t("settings.printersaved") });
                     setTimeout(() => setSaveMessage(null), 3000);
                   } catch (err: any) {
@@ -859,6 +910,18 @@ export default function SettingsPage() {
               >
                 {printerSaving ? t("settings.saving") : t("settings.saveprinter")}
               </button>
+              <button
+                onClick={handlePrinterTest}
+                disabled={printerSaving || printerTesting}
+                className="ml-2 rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50"
+              >
+                {printerTesting ? t("orders.printing") : t("settings.testprint")}
+              </button>
+              {printerTest && (
+                <p role="status" className={`text-sm font-medium ${printerTest.ok ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                  {printerTest.text}
+                </p>
+              )}
             </div>
           </div>
 

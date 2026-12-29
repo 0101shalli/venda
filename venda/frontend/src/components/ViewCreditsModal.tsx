@@ -35,7 +35,7 @@ export default function ViewCreditsModal({ refreshKey, onClose }: Props) {
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<number | null>(null);
   const [printingId, setPrintingId] = useState<number | null>(null);
-  const [printNotice, setPrintNotice] = useState<string | null>(null);
+  const [printNotice, setPrintNotice] = useState<{ success: boolean; message: string } | null>(null);
 
   const loadCredits = () => {
     fetch("/api/credits")
@@ -84,7 +84,7 @@ export default function ViewCreditsModal({ refreshKey, onClose }: Props) {
     setPrintNotice(null);
     const result = await printCreditCard(credit, formatPrice(credit.amount));
     setPrintingId(null);
-    setPrintNotice(result.message);
+    setPrintNotice(result);
   };
 
   return (
@@ -145,8 +145,12 @@ export default function ViewCreditsModal({ refreshKey, onClose }: Props) {
         )}
 
         {printNotice && (
-          <div className="mb-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/20 p-3 text-sm text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-950">
-            {printNotice}
+          <div role="status" className={`mb-3 rounded-xl p-3 text-sm border ${
+            printNotice.success
+              ? "bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-950"
+              : "bg-red-50 dark:bg-red-950/20 text-red-600 dark:text-red-400 border-red-200 dark:border-red-950"
+          }`}>
+            {printNotice.message}
           </div>
         )}
 

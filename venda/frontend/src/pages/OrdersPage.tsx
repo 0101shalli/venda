@@ -4,7 +4,7 @@ import { useLanguage } from "../context/LanguageContext";
 import RefundModal, { RefundOrderItem } from "../components/RefundModal";
 import CreditProcessModal from "../components/CreditProcessModal";
 import ViewCreditsModal from "../components/ViewCreditsModal";
-import { fetchStoreBranding, printBrandingFooterHtml, printBrandingHeaderHtml } from "../components/creditsShared";
+import { printReceipt } from "../utils/receipt";
 
 interface OrderItem extends RefundOrderItem {
   sku: string;
@@ -37,55 +37,32 @@ function OrderItemsModal({ order, onClose }: { order: Order; onClose: () => void
   const [printing, setPrinting] = useState(false);
 
   const handlePrint = async () => {
-    const branding = await fetchStoreBranding();
-    const footerHtml = printBrandingFooterHtml(branding);
     setPrinting(true);
-    const itemsHtml = order.items
-      .map(
-        (it) =>
-          `<tr style="border-bottom:1px solid #e2e8f0;">
-             <td style="padding:6px 8px;text-align:left;font-size:13px;">${it.name}${it.is_bulk ? ` (${t("orders.bulk")})` : ""}</td>
-             <td style="padding:6px 8px;text-align:center;font-size:13px;">${it.is_bulk && (it.bulk_units ?? 0) > 0 ? `${it.bulk_units} × ${t("orders.bulk")}` : it.quantity}</td>
-             <td style="padding:6px 8px;text-align:right;font-size:13px;">${formatPrice(it.is_bulk && it.bulk_quantity ? it.unit_price * it.bulk_quantity : it.unit_price)}</td>
-             <td style="padding:6px 8px;text-align:right;font-size:13px;">${formatPrice(it.total_price)}</td>
-           </tr>`
-      )
-      .join("");
-    const win = window.open("", "_blank", "width=500,height=600");
-    if (!win) {
+    try {
+      await printReceipt({
+        info: [
+          [t("orders.reference"), order.invoice_number],
+          [t("orders.date"), new Date(order.timestamp).toLocaleString()],
+          [t("orders.cashier"), order.cashier_name],
+          [t("orders.payment"), order.payment_method],
+        ],
+        items: order.items.map((it) => {
+          const bulk = it.is_bulk && (it.bulk_units ?? 0) > 0 && it.bulk_quantity;
+          return {
+            name: bulk ? `${it.name} (${t("orders.bulk")})` : it.name,
+            detail: bulk
+              ? `${it.bulk_units} x ${formatPrice(it.unit_price * it.bulk_quantity!)}`
+              : `${it.quantity} x ${formatPrice(it.unit_price)}`,
+            total: formatPrice(it.total_price),
+          };
+        }),
+        totals: [[t("orders.total"), formatPrice(order.total_amount)]],
+      });
+    } catch (err: any) {
+      alert(`${t("sales.receiptnotprinted")}: ${err.message}`);
+    } finally {
       setPrinting(false);
-      return;
     }
-    win.document.write(`<html><head><title>${t("orders.ordertitle")} ${order.invoice_number}</title></head><body>
-      <div style="font-family:Arial,sans-serif;padding:24px;border:2px solid #0F172A;border-radius:12px;max-width:440px;margin:auto;">
-        <div style="text-align:center;border-bottom:2px solid #0F172A;padding-bottom:12px;">
-          ${printBrandingHeaderHtml(branding.storeLogo)}
-          <div style="font-size:12px;color:#475569;letter-spacing:1px;">${branding.storeName}</div>
-          <h2 style="margin:6px 0 0;font-size:20px;">${t("orders.orderitems")}</h2>
-        </div>
-        <div style="padding:12px 0;">
-          <p style="margin:2px 0;font-size:13px;"><strong>${t("orders.reference")}:</strong> ${order.invoice_number}</p>
-          <p style="margin:2px 0;font-size:13px;"><strong>${t("orders.date")}:</strong> ${new Date(order.timestamp).toLocaleString()}</p>
-          <p style="margin:2px 0;font-size:13px;"><strong>${t("orders.cashier")}:</strong> ${order.cashier_name} (ID: ${order.cashier_id})</p>
-          <p style="margin:2px 0;font-size:13px;"><strong>${t("orders.payment")}:</strong> ${order.payment_method}</p>
-        </div>
-        <table style="width:100%;border-collapse:collapse;font-size:13px;">
-          <thead><tr style="background:#f1f5f9;">
-            <th style="padding:6px 8px;text-align:left;">${t("orders.item")}</th>
-            <th style="padding:6px 8px;text-align:center;">${t("orders.qty")}</th>
-            <th style="padding:6px 8px;text-align:right;">${t("orders.price")}</th>
-            <th style="padding:6px 8px;text-align:right;">${t("orders.total")}</th>
-          </tr></thead>
-          <tbody>${itemsHtml}</tbody>
-        </table>
-        <div style="margin-top:12px;border-top:2px solid #0F172A;padding-top:10px;">
-          <p style="margin:2px 0;font-size:15px;text-align:right;"><strong>${t("orders.total")}:</strong> ${formatPrice(order.total_amount)}</p>
-        </div>
-        ${footerHtml}
-      </div></body></html>`);
-    win.document.close();
-    win.print();
-    setPrinting(false);
   };
 
   return (

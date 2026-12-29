@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { jsPDF } from "jspdf";
 import { useCurrency } from "../context/CurrencyContext";
 import { useLanguage } from "../context/LanguageContext";
-import { fetchStoreBranding, printBrandingFooterHtml, printBrandingHeaderHtml, type StoreBranding } from "../components/creditsShared";
+import { fetchStoreBranding, type StoreBranding } from "../components/creditsShared";
+import { printReceipt } from "../utils/receipt";
 
 interface BorrowCardSummary {
   id: number;
@@ -610,53 +611,31 @@ function CardDetailModal({ cardId, onClose, onChanged }: { cardId: number; onClo
 
   const handlePrint = async () => {
     if (!card) return;
-    const branding = await fetchStoreBranding();
-    const logoHtml = printBrandingHeaderHtml(branding.storeLogo);
-    const footerHtml = printBrandingFooterHtml(branding);
-    const itemsHtml = items
-      .map(
-        (it) =>
-          `<tr style="border-bottom:1px solid #e2e8f0;">
-             <td style="padding:6px 8px;text-align:left;font-size:13px;">${it.product_name}</td>
-             <td style="padding:6px 8px;text-align:center;font-size:13px;">${it.quantity}</td>
-             <td style="padding:6px 8px;text-align:right;font-size:13px;">${formatPrice(it.unit_price)}</td>
-             <td style="padding:6px 8px;text-align:right;font-size:13px;">${formatPrice(it.subtotal)}</td>
-           </tr>`
-      )
-      .join("");
-
-    const win = window.open("", "_blank", "width=400,height=600");
-    if (!win) return;
-    win.document.write(`<html><head><title>${t("lending.borrowcarditems")}</title></head><body>
-      <div style="font-family:Arial,sans-serif;padding:24px;border:2px solid #0F172A;border-radius:12px;max-width:340px;margin:auto;">
-        <div style="text-align:center;border-bottom:2px solid #0F172A;padding-bottom:12px;">
-          ${logoHtml}
-          <div style="font-size:12px;color:#475569;letter-spacing:1px;">${branding.storeName}</div>
-          <h2 style="margin:6px 0 0;font-size:20px;">${t("lending.borrowcards").toUpperCase()}</h2>
-        </div>
-        <div style="padding:12px 0;">
-          <p style="margin:2px 0;font-size:13px;"><strong>${t("lending.cardcode")}:</strong> ${card.card_code}</p>
-          <p style="margin:2px 0;font-size:13px;"><strong>${t("lending.letterfullname")}:</strong> ${card.borrower_name || ""}</p>
-          <p style="margin:2px 0;font-size:13px;"><strong>${t("lending.type")}:</strong> ${card.borrow_type === "layaway" ? t("lending.layaway") : t("lending.salescredit")}</p>
-          <p style="margin:2px 0;font-size:13px;"><strong>${t("lending.status")}:</strong> ${getStatusLabel(t, card.status) || card.status}</p>
-        </div>
-        <table style="width:100%;border-collapse:collapse;font-size:13px;">
-          <thead><tr style="background:#f1f5f9;">
-            <th style="padding:6px 8px;text-align:left;">${t("common.description")}</th>
-            <th style="padding:6px 8px;text-align:center;">${t("common.quantity")}</th>
-            <th style="padding:6px 8px;text-align:right;">${t("common.price")}</th>
-            <th style="padding:6px 8px;text-align:right;">${t("common.total")}</th>
-          </tr></thead>
-          <tbody>${itemsHtml}</tbody>
-        </table>
-        <div style="margin-top:12px;border-top:2px solid #0F172A;padding-top:10px;">
-          <p style="margin:2px 0;font-size:13px;text-align:right;"><strong>${t("lending.total")}:</strong> ${formatPrice(card.total_amount)}</p>
-          <p style="margin:2px 0;font-size:13px;text-align:right;"><strong>${t("lending.amountpaid2")}:</strong> ${formatPrice(card.amount_paid)}</p>
-        </div>
-        ${footerHtml}
-      </div></body></html>`);
-    win.document.close();
-    win.print();
+    setNotice(null);
+    try {
+      await printReceipt({
+        title: t("lending.borrowcards").toUpperCase(),
+        info: [
+          [t("lending.cardcode"), card.card_code],
+          [t("lending.letterfullname"), card.borrower_name || ""],
+          [t("lending.type"), card.borrow_type === "layaway" ? t("lending.layaway") : t("lending.salescredit")],
+          [t("lending.status"), getStatusLabel(t, card.status) || card.status],
+        ],
+        items: items.map((it) => ({
+          name: it.product_name,
+          detail: `${it.quantity} x ${formatPrice(it.unit_price)}`,
+          total: formatPrice(it.subtotal),
+        })),
+        totals: [
+          [t("lending.total"), formatPrice(card.total_amount)],
+          [t("lending.amountpaid2"), formatPrice(card.amount_paid)],
+        ],
+        barcode: card.card_code,
+      });
+      setNotice({ type: "success", message: t("sales.receiptprinted") });
+    } catch (err: any) {
+      setNotice({ type: "error", message: `${t("sales.receiptnotprinted")}: ${err.message}` });
+    }
   };
 
   return (
