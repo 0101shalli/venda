@@ -66,6 +66,10 @@ _GROUPS = {
     ALL_MANAGERS: """
         GET  /api/analytics
         GET  /api/analytics/detailed
+        GET  /api/finance/entries
+        POST /api/finance/entries
+        DELETE /api/finance/entries/{entry_id}
+        GET  /api/finance/report
         GET  /api/lending/stats
         GET  /api/lending/accounts/search
         POST /api/lending/check-id

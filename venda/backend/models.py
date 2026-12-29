@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional, List
 
 from sqlmodel import SQLModel, Field, Relationship
@@ -102,6 +102,8 @@ class SaleItem(SQLModel, table=True):
     product_id: int = Field(foreign_key="product.id")
     quantity: int
     unit_price: float
+    # Cost at the time of sale; NULL on rows created before this was tracked.
+    unit_cost: Optional[float] = Field(default=None)
     is_bulk: bool = Field(default=False)
     bulk_units: int = Field(default=0)
     bulk_quantity: int = Field(default=0)
@@ -280,3 +282,19 @@ class PaymentTransaction(SQLModel, table=True):
     cart_payload: Optional[str] = Field(default=None)
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class FinancialEntry(SQLModel, table=True):
+    """Money movement the POS cannot see: expenses, capital, loans, supplier bills..."""
+
+    __tablename__ = "financial_entry"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    # One of FINANCE_ENTRY_TYPES in app.py. Amounts are always positive.
+    entry_type: str = Field(index=True)
+    category: str = Field(default="General")
+    description: Optional[str] = None
+    amount: float
+    entry_date: date = Field(index=True)
+    created_by: Optional[str] = None
+    created_at: datetime = Field(default_factory=datetime.utcnow)

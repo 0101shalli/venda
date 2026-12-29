@@ -1,6 +1,7 @@
 import base64
 import io
 import json
+import math
 import os
 import random
 import re
@@ -27,12 +28,12 @@ from sqlmodel import delete, select, text
 
 try:
     from .database import create_db_and_tables, get_session, engine
-    from .models import User, Product, Batch, InventoryTransaction, Sale, SaleItem, SystemSetting, UserSession, ActivityLog, StoreCredit, LendingAccount, BorrowCard, BorrowCardItem, PaymentGateway, PaymentTransaction
+    from .models import User, Product, Batch, InventoryTransaction, Sale, SaleItem, SystemSetting, UserSession, ActivityLog, StoreCredit, LendingAccount, BorrowCard, BorrowCardItem, PaymentGateway, PaymentTransaction, FinancialEntry
     from . import access, id_check, payments, validation
     from .utils import build_labels, build_receipt, list_system_printers, print_receipt_with_timeout
 except (ImportError, SystemError):
     from database import create_db_and_tables, get_session, engine
-    from models import User, Product, Batch, InventoryTransaction, Sale, SaleItem, SystemSetting, UserSession, ActivityLog, StoreCredit, LendingAccount, BorrowCard, BorrowCardItem, PaymentGateway, PaymentTransaction
+    from models import User, Product, Batch, InventoryTransaction, Sale, SaleItem, SystemSetting, UserSession, ActivityLog, StoreCredit, LendingAccount, BorrowCard, BorrowCardItem, PaymentGateway, PaymentTransaction, FinancialEntry
     import access
     import id_check
     import payments
@@ -304,6 +305,7 @@ def startup_event() -> None:
             "is_bulk": "BOOLEAN DEFAULT 0",
             "bulk_units": "INTEGER DEFAULT 0",
             "bulk_quantity": "INTEGER DEFAULT 0",
+            "unit_cost": "REAL",
         }
         for col_name, col_def in si_new.items():
             if col_name not in si_cols:
@@ -563,6 +565,10 @@ def analytics_detailed():
         )).mappings()
         today_revenue = float(today_row.first()["total"] or 0)
 
+        inventory_value = float(conn.execute(text(
+            "SELECT COALESCE(SUM(current_stock * cost_price), 0) FROM product"
+        )).scalar() or 0)
+
     return {
         "sales_changes": sales_changes,
         "top_products": top_products,
@@ -570,6 +576,7 @@ def analytics_detailed():
         "seasonal_sales": seasonal_sales,
         "daily_inventory": daily_inventory,
         "today_revenue": today_revenue,
+        "inventory_value": inventory_value,
     }
 
 
@@ -2001,6 +2008,7 @@ def _record_sale(
                 "product_id": product.id,
                 "quantity": qty,
                 "unit_price": unit_price,
+                "unit_cost": product.cost_price,
                 "is_bulk": is_bulk,
                 "bulk_units": bulk_units,
                 "bulk_quantity": bulk_qty if is_bulk else 0,
@@ -2040,6 +2048,7 @@ def _record_sale(
         for si in sale_items:
             session.add(SaleItem(sale_id=sale.id, product_id=si["product_id"],
                                  quantity=si["quantity"], unit_price=si["unit_price"],
+                                 unit_cost=si["unit_cost"],
                                  is_bulk=si.get("is_bulk", False),
                                  bulk_units=si.get("bulk_units", 0),
                                  bulk_quantity=si.get("bulk_quantity", 0)))
@@ -2220,6 +2229,7 @@ def create_refund(request: Request, body: dict):
             product_id=product.id,
             quantity=quantity,
             unit_price=round(-unit_price, 2),
+            unit_cost=sale_item.unit_cost if sale_item.unit_cost is not None else product.cost_price,
         ))
 
         final_code = _make_unique_credit_code(session, credit_code)
@@ -3684,6 +3694,514 @@ async def import_sales(request: Request, file: UploadFile = File(...)):
     return {"message": f"Imported {created} sales, skipped {skipped}.", "created": created, "skipped": skipped}
 
 
+# ---------------------------------------------------------------------------
+# Financial reports
+# ---------------------------------------------------------------------------
+# Revenue follows the rest of the app: every Sale row counts, refunds are
+# negative rows, and credit / layaway sales are recognised once fully paid.
+# Until then the goods stay on the balance sheet at cost and the money received
+# is owed to the customer. Money the POS cannot see (rent, capital, loans,
+# supplier payments...) comes from FinancialEntry rows typed in by a manager.
+
+# entry type -> effect on cash
+FINANCE_ENTRY_TYPES = {
+    "expense": -1,
+    "other_income": 1,
+    "stock_purchase": -1,
+    "supplier_credit": 0,
+    "supplier_payment": -1,
+    "fixed_asset": -1,
+    "capital": 1,
+    "drawings": -1,
+    "loan_received": 1,
+    "loan_repayment": -1,
+}
+
+SALE_KINDS = {
+    "Refund": "refunds",
+    "Store Credit": "credits_claimed",
+    "Store Credit Cancelled": "credits_cancelled",
+    "Sales Credit": "credit_sales",
+    "Layaway": "layaway_sales",
+}
+
+
+class FinancialEntryCreate(BaseModel):
+    entry_type: str
+    amount: float
+    category: str = ""
+    description: str = ""
+    entry_date: str = ""
+
+
+def _require_finance_role(request: Request, session) -> tuple[str, int]:
+    actor, actor_id = _request_actor(request, session)
+    user = session.get(User, actor_id) if actor_id else None
+    if not user or user.disabled or user.role not in ("admin", "manager1", "manager2"):
+        raise HTTPException(status_code=403, detail="Only administrators and managers can access financial reports")
+    return actor, actor_id
+
+
+def _parse_report_date(value: str):
+    if not value:
+        return None
+    try:
+        return datetime.strptime(value, "%Y-%m-%d").date()
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Dates must use the YYYY-MM-DD format")
+
+
+def _round_money(value):
+    """Round every float in a nested report structure."""
+    if isinstance(value, float):
+        return round(value, 2) + 0.0
+    if isinstance(value, dict):
+        return {k: _round_money(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_round_money(v) for v in value]
+    return value
+
+
+def _in_range(day, start, end) -> bool:
+    return (start is None or day >= start) and (end is None or day <= end)
+
+
+@app.get("/api/finance/entries")
+def list_financial_entries(request: Request, start: str = "", end: str = ""):
+    start_date, end_date = _parse_report_date(start), _parse_report_date(end)
+    with get_session() as session:
+        _require_finance_role(request, session)
+        query = select(FinancialEntry)
+        if start_date:
+            query = query.where(FinancialEntry.entry_date >= start_date)
+        if end_date:
+            query = query.where(FinancialEntry.entry_date <= end_date)
+        rows = session.exec(query.order_by(FinancialEntry.entry_date.desc(), FinancialEntry.id.desc())).all()
+        return [
+            {
+                "id": e.id,
+                "entry_type": e.entry_type,
+                "category": e.category,
+                "description": e.description or "",
+                "amount": e.amount,
+                "entry_date": e.entry_date.isoformat(),
+                "created_by": e.created_by,
+            }
+            for e in rows
+        ]
+
+
+@app.post("/api/finance/entries")
+def create_financial_entry(request: Request, body: FinancialEntryCreate):
+    if body.entry_type not in FINANCE_ENTRY_TYPES:
+        raise HTTPException(status_code=400, detail="Invalid entry type")
+    if not math.isfinite(body.amount) or body.amount <= 0:
+        raise HTTPException(status_code=400, detail="Amount must be greater than zero")
+    today = datetime.utcnow().date()
+    entry_date = _parse_report_date(body.entry_date) or today
+    # One day of slack: the user's local date can be ahead of UTC.
+    if entry_date > today + timedelta(days=1):
+        raise HTTPException(status_code=400, detail="The date cannot be in the future")
+
+    with get_session() as session:
+        actor, actor_id = _require_finance_role(request, session)
+        entry = FinancialEntry(
+            entry_type=body.entry_type,
+            category=body.category.strip() or "General",
+            description=body.description.strip() or None,
+            amount=round(body.amount, 2),
+            entry_date=entry_date,
+            created_by=actor,
+        )
+        session.add(entry)
+        session.commit()
+        session.refresh(entry)
+        log_activity(actor, actor_id, "CREATE_FINANCIAL_ENTRY",
+                     f"Recorded {entry.entry_type} of {entry.amount:.2f} ({entry.category}) dated {entry.entry_date}")
+        return {"id": entry.id, "message": "Entry recorded"}
+
+
+@app.delete("/api/finance/entries/{entry_id}")
+def delete_financial_entry(request: Request, entry_id: int):
+    with get_session() as session:
+        actor, actor_id = _require_finance_role(request, session)
+        entry = session.get(FinancialEntry, entry_id)
+        if not entry:
+            raise HTTPException(status_code=404, detail="Entry not found")
+        details = f"Deleted {entry.entry_type} of {entry.amount:.2f} ({entry.category}) dated {entry.entry_date}"
+        session.delete(entry)
+        session.commit()
+        log_activity(actor, actor_id, "DELETE_FINANCIAL_ENTRY", details)
+        return {"message": "Entry deleted"}
+
+
+def _income_statement(sales, lines, losses, entries, start=None, end=None) -> dict:
+    revenue = {k: 0.0 for k in (
+        "direct_sales", "credit_sales", "layaway_sales", "refunds", "credits_claimed", "credits_cancelled",
+    )}
+    transactions = 0
+    for sale in sales:
+        if not _in_range(sale.timestamp.date(), start, end):
+            continue
+        kind = SALE_KINDS.get(sale.payment_method, "direct_sales")
+        revenue[kind] += sale.total_amount
+        if kind in ("direct_sales", "credit_sales", "layaway_sales"):
+            transactions += 1
+
+    cogs = sum(l["cost"] for l in lines if _in_range(l["date"], start, end))
+    inventory_losses = sum(l["cost"] for l in losses if _in_range(l["date"], start, end))
+    expenses: dict[str, float] = {}
+    other_income = 0.0
+    for e in entries:
+        if not _in_range(e.entry_date, start, end):
+            continue
+        if e.entry_type == "expense":
+            expenses[e.category] = expenses.get(e.category, 0.0) + e.amount
+        elif e.entry_type == "other_income":
+            other_income += e.amount
+
+    gross_sales = revenue["direct_sales"] + revenue["credit_sales"] + revenue["layaway_sales"]
+    net_revenue = sum(revenue.values())
+    gross_profit = net_revenue - cogs
+    total_expenses = sum(expenses.values())
+    operating_profit = gross_profit - inventory_losses - total_expenses
+    net_profit = operating_profit + other_income
+    return {
+        **revenue,
+        "gross_sales": gross_sales,
+        "net_revenue": net_revenue,
+        "cogs": cogs,
+        "gross_profit": gross_profit,
+        "inventory_losses": inventory_losses,
+        "expenses": [
+            {"category": c, "amount": a} for c, a in sorted(expenses.items(), key=lambda x: -x[1])
+        ],
+        "total_expenses": total_expenses,
+        "operating_profit": operating_profit,
+        "other_income": other_income,
+        "net_profit": net_profit,
+        "gross_margin": (gross_profit / net_revenue * 100) if net_revenue > 0 else None,
+        "net_margin": (net_profit / net_revenue * 100) if net_revenue > 0 else None,
+        "transactions": transactions,
+        "average_sale": (gross_sales / transactions) if transactions else 0.0,
+    }
+
+
+def _cash_flows(sales, cards, entries, start=None, end=None) -> dict:
+    flows = {"sales_receipts": 0.0, "lending_receipts": 0.0, **{t: 0.0 for t in FINANCE_ENTRY_TYPES if FINANCE_ENTRY_TYPES[t]}}
+    by_method: dict[str, float] = {}
+    for sale in sales:
+        kind = SALE_KINDS.get(sale.payment_method, "direct_sales")
+        # Refunds are paid in store credit, so neither they nor claims move cash.
+        if kind in ("refunds", "credits_claimed", "credits_cancelled"):
+            continue
+        if not _in_range(sale.timestamp.date(), start, end):
+            continue
+        flows["sales_receipts" if kind == "direct_sales" else "lending_receipts"] += sale.total_amount
+        by_method[sale.payment_method] = by_method.get(sale.payment_method, 0.0) + sale.total_amount
+    for card in cards:
+        # Paid cards are already counted through their Sale row. Individual
+        # payment dates are not stored, so the card's start date is used.
+        if card.status == "paid" or not card.amount_paid:
+            continue
+        if _in_range((card.start_date or card.created_at).date(), start, end):
+            flows["lending_receipts"] += card.amount_paid
+            by_method["Lending payments"] = by_method.get("Lending payments", 0.0) + card.amount_paid
+    for e in entries:
+        sign = FINANCE_ENTRY_TYPES.get(e.entry_type, 0)
+        if sign and _in_range(e.entry_date, start, end):
+            flows[e.entry_type] += sign * e.amount
+
+    operating = sum(flows[k] for k in (
+        "sales_receipts", "lending_receipts", "other_income", "expense", "stock_purchase", "supplier_payment"))
+    investing = flows["fixed_asset"]
+    financing = sum(flows[k] for k in ("capital", "drawings", "loan_received", "loan_repayment"))
+    return {
+        **flows,
+        "operating": operating,
+        "investing": investing,
+        "financing": financing,
+        "net_change": operating + investing + financing,
+        "by_method": [{"method": m, "amount": a} for m, a in sorted(by_method.items(), key=lambda x: -x[1])],
+    }
+
+
+@app.get("/api/finance/report")
+def finance_report(request: Request, start: str = "", end: str = ""):
+    """Income statement and cash flow for a period, plus today's balance sheet."""
+    start_date, end_date = _parse_report_date(start), _parse_report_date(end)
+    if start_date and end_date and start_date > end_date:
+        raise HTTPException(status_code=400, detail="The start date must be before the end date")
+    today = datetime.utcnow().date()
+
+    with get_session() as session:
+        _require_finance_role(request, session)
+
+        products = {p.id: p for p in session.exec(select(Product)).all()}
+        batches = {b.id: b for b in session.exec(select(Batch)).all()}
+        sales = session.exec(select(Sale)).all()
+        sales_by_id = {s.id: s for s in sales}
+        items = session.exec(select(SaleItem)).all()
+        entries = session.exec(select(FinancialEntry)).all()
+        cards = session.exec(select(BorrowCard)).all()
+        credits = session.exec(select(StoreCredit)).all()
+        borrowers = {a.id: a.full_name for a in session.exec(select(LendingAccount)).all()}
+        card_items = session.exec(select(BorrowCardItem)).all()
+        damages = session.exec(select(InventoryTransaction).where(InventoryTransaction.type == "damage")).all()
+
+        # --- Normalised sale lines: refunds carry negative quantity/revenue/cost ---
+        lines = []
+        estimated_costs = 0
+        sales_with_items = set()
+        last_sold = {}
+        for it in items:
+            sale = sales_by_id.get(it.sale_id)
+            if not sale:
+                continue
+            sales_with_items.add(sale.id)
+            product = products.get(it.product_id)
+            is_refund = it.unit_price < 0
+            sign = -1 if is_refund else 1
+            day = sale.timestamp.date()
+            if it.unit_cost is None and _in_range(day, start_date, end_date):
+                estimated_costs += 1
+            unit_cost = it.unit_cost if it.unit_cost is not None else (product.cost_price if product else 0.0)
+            lines.append({
+                "date": day,
+                "product_id": it.product_id,
+                "name": product.name if product else "Unknown Product",
+                "category": product.category if product else "Unknown",
+                "quantity": sign * it.quantity,
+                # A refund is worth its (possibly discounted) credit, not the full price.
+                "revenue": float(sale.total_amount if is_refund else it.unit_price * it.quantity),
+                "cost": float(sign * it.quantity * unit_cost),
+            })
+            if not is_refund:
+                last_sold[it.product_id] = max(day, last_sold.get(it.product_id, day))
+
+        losses = [
+            {"date": t.timestamp.date(), "cost": float(-t.quantity_changed * products[t.product_id].cost_price)}
+            for t in damages if t.product_id in products
+        ]
+
+        # --- Period statements ---
+        income = _income_statement(sales, lines, losses, entries, start_date, end_date)
+        previous = None
+        if start_date and end_date:
+            length = (end_date - start_date).days + 1
+            prev_start, prev_end = start_date - timedelta(days=length), start_date - timedelta(days=1)
+            previous = _income_statement(sales, lines, losses, entries, prev_start, prev_end)
+            previous["start"], previous["end"] = prev_start.isoformat(), prev_end.isoformat()
+
+        cash = _cash_flows(sales, cards, entries, start_date, end_date)
+        cash["opening"] = (
+            _cash_flows(sales, cards, entries, None, start_date - timedelta(days=1))["net_change"] if start_date else 0.0
+        )
+        cash["closing"] = cash["opening"] + cash["net_change"]
+
+        # --- Profitability breakdowns ---
+        categories: dict[str, dict] = {}
+        by_product: dict[int, dict] = {}
+        for l in lines:
+            if not _in_range(l["date"], start_date, end_date):
+                continue
+            for bucket, key, name in ((categories, l["category"], l["category"]), (by_product, l["product_id"], l["name"])):
+                row = bucket.setdefault(key, {"name": name, "quantity": 0, "revenue": 0.0, "cost": 0.0})
+                row["quantity"] += l["quantity"]
+                row["revenue"] += l["revenue"]
+                row["cost"] += l["cost"]
+        for row in [*categories.values(), *by_product.values()]:
+            row["profit"] = row["revenue"] - row["cost"]
+            row["margin"] = (row["profit"] / row["revenue"] * 100) if row["revenue"] > 0 else None
+
+        months = sorted(
+            {s.timestamp.strftime("%Y-%m") for s in sales if _in_range(s.timestamp.date(), start_date, end_date)}
+            | {e.entry_date.strftime("%Y-%m") for e in entries
+               if e.entry_type in ("expense", "other_income") and _in_range(e.entry_date, start_date, end_date)}
+            | {l["date"].strftime("%Y-%m") for l in losses if _in_range(l["date"], start_date, end_date)}
+        )
+        monthly = []
+        for month in months:
+            first = datetime.strptime(month, "%Y-%m").date()
+            last = (first + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+            m = _income_statement(
+                sales, lines, losses, entries,
+                max(first, start_date) if start_date else first,
+                min(last, end_date) if end_date else last,
+            )
+            monthly.append({"month": month, **{k: m[k] for k in (
+                "net_revenue", "cogs", "gross_profit", "inventory_losses", "total_expenses", "other_income", "net_profit")}})
+
+        # --- Inventory position (today) ---
+        inventory: dict[str, dict] = {}
+        expired_value = slow_value = 0.0
+        slow_cutoff = today - timedelta(days=90)
+        for p in products.values():
+            cost_value = float(p.current_stock * p.cost_price)
+            row = inventory.setdefault(p.category, {"name": p.category, "products": 0, "units": 0, "cost_value": 0.0, "retail_value": 0.0})
+            row["products"] += 1
+            row["units"] += p.current_stock
+            row["cost_value"] += cost_value
+            row["retail_value"] += float(p.current_stock * p.selling_price)
+            batch = batches.get(p.batch_id) if p.is_batch_tracked and p.batch_id else None
+            if batch and _expiry_state(batch.expiry_date, today)[0]:
+                expired_value += cost_value
+            sold = last_sold.get(p.id)
+            if p.current_stock > 0 and p.created_at.date() <= slow_cutoff and (sold is None or sold < slow_cutoff):
+                slow_value += cost_value
+        inventory_rows = sorted(inventory.values(), key=lambda r: -r["cost_value"])
+        inventory_value = sum(r["cost_value"] for r in inventory_rows)
+        retail_value = sum(r["retail_value"] for r in inventory_rows)
+
+        # --- Lending position (today) ---
+        open_cards = {c.id: c for c in cards if c.status not in ("paid", "cancelled")}
+        goods_on_credit = sum(
+            float(ci.quantity * products[ci.product_id].cost_price)
+            for ci in card_items
+            if ci.borrow_card_id in open_cards
+            and open_cards[ci.borrow_card_id].borrow_type == "sales_credit"
+            and ci.product_id in products
+        )
+        open_deposits = float(sum(c.amount_paid for c in open_cards.values()))
+        cancelled_deposits = float(sum(c.amount_paid for c in cards if c.status == "cancelled"))
+        aging = {"not_due": 0.0, "days_1_30": 0.0, "days_31_60": 0.0, "days_61_90": 0.0, "over_90": 0.0}
+        receivables = []
+        for c in open_cards.values():
+            balance = float(max(0.0, c.total_amount - c.amount_paid))
+            overdue = max(0, (today - c.end_date.date()).days) if c.end_date else 0
+            # Layaway goods are still in the shop, so nothing is owed for them yet.
+            if c.borrow_type == "sales_credit":
+                bucket = ("not_due" if overdue == 0 else "days_1_30" if overdue <= 30
+                          else "days_31_60" if overdue <= 60 else "days_61_90" if overdue <= 90 else "over_90")
+                aging[bucket] += balance
+            receivables.append({
+                "card_code": c.card_code,
+                "borrower": borrowers.get(c.lending_account_id, ""),
+                "borrow_type": c.borrow_type,
+                "total": float(c.total_amount),
+                "paid": float(c.amount_paid),
+                "balance": balance,
+                "due_date": c.end_date.date().isoformat() if c.end_date else None,
+                "days_overdue": overdue,
+            })
+        receivables.sort(key=lambda r: (-r["days_overdue"], -r["balance"]))
+
+        # --- Balance sheet (today, since the first record) ---
+        def entry_total(*types):
+            return float(sum(e.amount for e in entries if e.entry_type in types))
+
+        lifetime = _income_statement(sales, lines, losses, entries)
+        cash_balance = _cash_flows(sales, cards, entries)["net_change"]
+        fixed_assets = entry_total("fixed_asset")
+        current_assets = cash_balance + inventory_value + goods_on_credit
+        total_assets = current_assets + fixed_assets
+
+        today_iso = today.isoformat()
+        unclaimed = [c for c in credits if c.status == "unclaimed"]
+        credits_expired = float(sum(c.amount for c in unclaimed if c.expiry_date and c.expiry_date < today_iso))
+        credits_active = float(sum(c.amount for c in unclaimed)) - credits_expired
+        supplier_payable = entry_total("supplier_credit") - entry_total("supplier_payment")
+        loans = entry_total("loan_received") - entry_total("loan_repayment")
+        current_liabilities = credits_active + credits_expired + open_deposits + cancelled_deposits + supplier_payable
+        total_liabilities = current_liabilities + loans
+
+        capital = entry_total("capital")
+        drawings = entry_total("drawings")
+        # Stock that entered the shop without a recorded purchase was, in
+        # effect, put in by the owner. Without this line it would look like
+        # it came from nowhere.
+        stock_contribution = (
+            inventory_value + goods_on_credit + lifetime["cogs"] + lifetime["inventory_losses"]
+            - entry_total("stock_purchase", "supplier_credit")
+        )
+        total_equity = capital + stock_contribution - drawings + lifetime["net_profit"]
+        difference = round(total_assets - total_liabilities - total_equity, 2) + 0.0
+
+        balance_sheet = {
+            "as_of": today_iso,
+            "assets": {
+                "cash": cash_balance,
+                "inventory": inventory_value,
+                "goods_on_credit": goods_on_credit,
+                "current": current_assets,
+                "fixed": fixed_assets,
+                "total": total_assets,
+            },
+            "liabilities": {
+                "store_credits": credits_active,
+                "store_credits_expired": credits_expired,
+                "customer_deposits": open_deposits,
+                "cancelled_deposits": cancelled_deposits,
+                "supplier_payable": supplier_payable,
+                "current": current_liabilities,
+                "loans": loans,
+                "total": total_liabilities,
+            },
+            "equity": {
+                "capital": capital,
+                "stock_contribution": stock_contribution,
+                "drawings": -drawings,
+                "retained_earnings": lifetime["net_profit"],
+                "total": total_equity,
+            },
+            "difference": difference,
+        }
+
+        # --- Things that make the numbers less reliable ---
+        bare = [
+            s for s in sales
+            if s.id not in sales_with_items and s.total_amount > 0
+            and SALE_KINDS.get(s.payment_method, "direct_sales") in ("direct_sales", "credit_sales", "layaway_sales")
+            and _in_range(s.timestamp.date(), start_date, end_date)
+        ]
+        warnings = []
+        if bare:
+            warnings.append({"code": "sales_without_items", "count": len(bare), "amount": float(sum(s.total_amount for s in bare))})
+        if estimated_costs:
+            warnings.append({"code": "estimated_costs", "count": estimated_costs})
+        if not any(e.entry_type == "expense" for e in entries):
+            warnings.append({"code": "no_expenses"})
+        if not any(e.entry_type in ("capital", "stock_purchase", "supplier_credit") for e in entries):
+            warnings.append({"code": "no_funding"})
+        if cancelled_deposits:
+            warnings.append({"code": "cancelled_deposits", "amount": cancelled_deposits})
+        if difference:
+            warnings.append({"code": "unreconciled", "amount": difference})
+
+        return _round_money({
+            "period": {"start": start or None, "end": end or None},
+            "income_statement": income,
+            "previous": previous,
+            "cash_flow": cash,
+            "balance_sheet": balance_sheet,
+            "monthly": monthly,
+            "categories": sorted(categories.values(), key=lambda r: -r["profit"]),
+            "products": sorted(by_product.values(), key=lambda r: -r["profit"]),
+            "inventory": {
+                "categories": inventory_rows,
+                "cost_value": inventory_value,
+                "retail_value": retail_value,
+                "potential_profit": retail_value - inventory_value,
+                "expired_value": expired_value,
+                "slow_moving_value": slow_value,
+            },
+            "receivables": {
+                "cards": receivables,
+                "aging": aging,
+                "total": float(sum(aging.values())),
+                "layaway_balance": float(sum(r["balance"] for r in receivables if r["borrow_type"] == "layaway")),
+            },
+            "ratios": {
+                "gross_margin": income["gross_margin"],
+                "net_margin": income["net_margin"],
+                "current_ratio": (current_assets / current_liabilities) if current_liabilities > 0 else None,
+                "debt_to_equity": (total_liabilities / total_equity) if total_equity > 0 else None,
+                "inventory_turnover": (income["cogs"] / inventory_value) if inventory_value > 0 else None,
+            },
+            "warnings": warnings,
+        })
+
+
 # ─── LENDING FEATURE ENDPOINTS ───────────────────────────────────────────────
 
 def _refresh_all_card_statuses():
@@ -4331,12 +4849,13 @@ def _finalize_borrow_card_sale(session, card):
     session.add(sale)
     session.flush()
     for it in items:
+        product = session.get(Product, it.product_id)
         session.add(SaleItem(
             sale_id=sale.id, product_id=it.product_id,
             quantity=it.quantity, unit_price=it.unit_price,
+            unit_cost=product.cost_price if product else None,
         ))
         if card.borrow_type == "layaway":
-            product = session.get(Product, it.product_id)
             if product:
                 product.on_hold = max(0, (product.on_hold or 0) - it.quantity)
                 product.current_stock = max(0, product.current_stock - it.quantity)

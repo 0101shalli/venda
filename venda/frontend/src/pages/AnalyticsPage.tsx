@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo } from "react";
 import { useCurrency } from "../context/CurrencyContext";
 import { useLanguage } from "../context/LanguageContext";
 import { fetchStoreBranding, brandingContactLines } from "../components/creditsShared";
+import FinancialReports from "../components/FinancialReports";
 
 interface RevenueTrend {
   date: string;
@@ -35,6 +36,7 @@ interface DetailedAnalytics {
   seasonal_sales: SeasonalSale[];
   inventory_history: InventoryHistory[];
   today_revenue: number;
+  inventory_value: number;
 }
 
 function exportToExcel(headers: string[], rows: (string | number)[][], filename: string) {
@@ -115,6 +117,7 @@ export default function AnalyticsPage() {
   const { t } = useLanguage();
   const { formatPrice, currencySymbol } = useCurrency();
   const [data, setData] = useState<DetailedAnalytics | null>(null);
+  const [view, setView] = useState<"overview" | "finance">("overview");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tooltip, setTooltip] = useState<{
@@ -163,6 +166,7 @@ export default function AnalyticsPage() {
             value: Number(item.stock || 0),
           })),
           today_revenue: Number(payload.today_revenue || 0),
+          inventory_value: Number(payload.inventory_value || 0),
         };
         setData(mappedData);
         setLoading(false);
@@ -202,9 +206,9 @@ export default function AnalyticsPage() {
     );
   }
 
-  const totalRevenue = data.revenue_trends.reduce((sum, item) => sum + item.revenue, 0);
+  const cutoff = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+  const totalRevenue = data.revenue_trends.filter((item) => item.date > cutoff).reduce((sum, item) => sum + item.revenue, 0);
   const totalItemsSold = data.items_sold.reduce((sum, item) => sum + item.quantity, 0);
-  const currentValuation = data.inventory_history[data.inventory_history.length - 1]?.value || 0;
   const topHour = data.peak_hours.reduce((max, h) => (h.orders > max.orders ? h : max), { hour: 0, orders: 0 });
   const last7Days = data.revenue_trends.slice(-7);
 
@@ -225,7 +229,26 @@ export default function AnalyticsPage() {
         <p className="mt-2 text-slate-500 dark:text-slate-400">
           {t("analytics.subtitle")}
         </p>
+        <div className="mt-4 inline-flex flex-wrap gap-1 rounded-xl bg-slate-100 dark:bg-slate-800 p-1" role="tablist">
+          {(["overview", "finance"] as const).map((key) => (
+            <button
+              key={key}
+              role="tab"
+              aria-selected={view === key}
+              onClick={() => setView(key)}
+              className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
+                view === key
+                  ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-sky-400 shadow-sm"
+                  : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+              }`}
+            >
+              {t(`analytics.tab.${key}`)}
+            </button>
+          ))}
+        </div>
       </div>
+
+      {view === "finance" ? <FinancialReports /> : (<>
 
       <div className="rounded-3xl bg-gradient-to-br from-indigo-600 to-violet-600 dark:from-sky-500 dark:to-sky-600 p-6 text-white shadow-sm border border-indigo-500/20 dark:border-sky-500/20 flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -253,7 +276,7 @@ export default function AnalyticsPage() {
         </div>
         <div className="rounded-3xl bg-white dark:bg-slate-900 p-6 shadow-sm border border-slate-200 dark:border-slate-800">
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">{t("analytics.inventoryvaluation")}</p>
-          <p className="mt-2 text-3xl font-black text-slate-800 dark:text-slate-100">{formatPrice(currentValuation)}</p>
+          <p className="mt-2 text-3xl font-black text-slate-800 dark:text-slate-100">{formatPrice(data.inventory_value)}</p>
         </div>
       </div>
 
@@ -331,6 +354,7 @@ export default function AnalyticsPage() {
           </div>
         </div>
       </div>
+      </>)}
     </div>
   );
 }
