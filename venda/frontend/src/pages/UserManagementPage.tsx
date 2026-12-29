@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getAuth } from "../services/auth";
-import { fetchStoreBranding, brandingContactLines } from "../components/creditsShared";
+import { fetchStoreBranding, brandingContactLines, brandingIdentityHtml } from "../components/creditsShared";
+import { escapeHtml, formatDateTime } from "../utils/locale";
 import { useLanguage } from "../context/LanguageContext";
 import { firstError, isEmail, isPersonName, isSocial, readImage } from "../utils/validation";
 
@@ -725,14 +726,14 @@ function TimeTracking({ users }: { users: User[] }) {
 
   const formatDT = (iso: string | null) => {
     if (!iso) return "—";
-    return new Date(iso).toLocaleString();
+    return formatDateTime(iso);
   };
 
   const handlePrintPDF = async () => {
     const user = users.find((u) => u.id === selectedUserId);
     const userName = user?.full_name || user?.username || t("users.unknown");
     const branding = await fetchStoreBranding();
-    const contactHtml = brandingContactLines(branding).join(" · ");
+    const contactHtml = escapeHtml(brandingContactLines(branding).join(" · "));
 
     const rows = sessions
       .map(
@@ -748,7 +749,7 @@ function TimeTracking({ users }: { users: User[] }) {
 
     const html = `
       <html>
-        <head><meta charset="utf-8"><title>${t("users.workSessionsReport")} - ${userName}</title>
+        <head><meta charset="utf-8"><title>${t("users.workSessionsReport")} - ${escapeHtml(userName)}</title>
         <style>
           body{font-family:Arial,sans-serif;padding:40px}
           h1{color:#333}
@@ -759,12 +760,13 @@ function TimeTracking({ users }: { users: User[] }) {
         </style></head>
         <body>
           <div style="text-align:center;margin-bottom:16px;">
-            <div style="font-size:20px;font-weight:bold;color:#333;">${branding.storeName}</div>
+            <div style="font-size:20px;font-weight:bold;color:#333;">${escapeHtml(branding.storeName)}</div>
+            ${brandingIdentityHtml(branding)}
             <div style="font-size:11px;color:#666;margin-top:2px;">${contactHtml}</div>
           </div>
           <h1>${t("users.workSessionsReport")}</h1>
-          <p><strong>${t("users.user")}:</strong> ${userName}</p>
-          <p><strong>${t("users.reportDate")}:</strong> ${new Date().toLocaleString()}</p>
+          <p><strong>${t("users.user")}:</strong> ${escapeHtml(userName)}</p>
+          <p><strong>${t("users.reportDate")}:</strong> ${formatDateTime(new Date())}</p>
           <table>
             <thead><tr>
               <th>#</th><th>${t("users.loginTime")}</th><th>${t("users.logoutTime")}</th><th>${t("users.duration")}</th>
@@ -957,7 +959,7 @@ function ActivityLog({ users }: { users: User[] }) {
 
   const formatDT = (iso: string | null) => {
     if (!iso) return "—";
-    return new Date(iso).toLocaleString();
+    return formatDateTime(iso);
   };
 
   const handleExport = async () => {

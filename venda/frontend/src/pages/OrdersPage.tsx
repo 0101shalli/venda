@@ -5,6 +5,7 @@ import RefundModal, { RefundOrderItem } from "../components/RefundModal";
 import CreditProcessModal from "../components/CreditProcessModal";
 import ViewCreditsModal from "../components/ViewCreditsModal";
 import { printReceipt } from "../utils/receipt";
+import { formatDateTime, paymentLabel } from "../utils/locale";
 
 interface OrderItem extends RefundOrderItem {
   sku: string;
@@ -42,9 +43,9 @@ function OrderItemsModal({ order, onClose }: { order: Order; onClose: () => void
       await printReceipt({
         info: [
           [t("orders.reference"), order.invoice_number],
-          [t("orders.date"), new Date(order.timestamp).toLocaleString()],
+          [t("orders.date"), formatDateTime(order.timestamp)],
           [t("orders.cashier"), order.cashier_name],
-          [t("orders.payment"), order.payment_method],
+          [t("orders.payment"), paymentLabel(t, order.payment_method)],
         ],
         items: order.items.map((it) => {
           const bulk = it.is_bulk && (it.bulk_units ?? 0) > 0 && it.bulk_quantity;
@@ -98,7 +99,7 @@ function OrderItemsModal({ order, onClose }: { order: Order; onClose: () => void
           </div>
           <div>
             <p className="text-xs text-slate-400">{t("orders.payment")}</p>
-            <p className="font-semibold text-slate-800 dark:text-white">{order.payment_method}</p>
+            <p className="font-semibold text-slate-800 dark:text-white">{paymentLabel(t, order.payment_method)}</p>
           </div>
           <div>
             <p className="text-xs text-slate-400">{t("orders.cashier")}</p>
@@ -106,7 +107,7 @@ function OrderItemsModal({ order, onClose }: { order: Order; onClose: () => void
           </div>
           <div>
             <p className="text-xs text-slate-400">{t("orders.date")}</p>
-            <p className="font-semibold text-slate-800 dark:text-white">{new Date(order.timestamp).toLocaleString()}</p>
+            <p className="font-semibold text-slate-800 dark:text-white">{formatDateTime(order.timestamp)}</p>
           </div>
         </div>
 
@@ -289,7 +290,7 @@ export default function OrdersPage() {
         <div className="space-y-4">
           {filteredOrders.map((order, idx) => {
             const isExpanded = expandedOrderId === order.id;
-            const dateStr = new Date(order.timestamp).toLocaleString();
+            const dateStr = formatDateTime(order.timestamp);
             
             return (
               <div
@@ -311,7 +312,7 @@ export default function OrdersPage() {
                         {order.invoice_number}
                       </span>
                       <span className="rounded-full bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 text-xs font-semibold px-3 py-1">
-                        {order.payment_method}
+                        {paymentLabel(t, order.payment_method)}
                       </span>
                     </div>
                     <div className="text-sm text-slate-500 dark:text-slate-400 flex flex-wrap gap-x-4">

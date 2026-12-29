@@ -6,7 +6,8 @@ import { useCurrency } from "../context/CurrencyContext";
 import { useLanguage } from "../context/LanguageContext";
 import { buildLabelsHtml, barcodeToPngDataUrl } from "../utils/labels";
 import { barcodeFormat } from "../utils/barcode";
-import { fetchStoreBranding } from "./creditsShared";
+import { brandingIdentityHtml, brandingIdentityLines, fetchStoreBranding } from "./creditsShared";
+import { printHtml } from "../utils/printHtml";
 import { printLabels } from "../utils/receipt";
 
 type PrintLabelsModalProps = {
@@ -155,7 +156,10 @@ export default function PrintLabelsModal({ isOpen, onClose }: PrintLabelsModalPr
         pdf.setFont("helvetica", "bold");
         pdf.text(storeName, 105, 12, { align: "center" });
         pdf.setFont("helvetica", "normal");
-        startY = 20;
+        pdf.setFontSize(9);
+        const identity = brandingIdentityLines(branding).flatMap((line) => pdf.splitTextToSize(line, 180) as string[]);
+        if (identity.length) pdf.text(identity, 105, 17, { align: "center" });
+        startY = 20 + identity.length * 4;
       }
 
       for (let i = 0; i < selected.length; i++) {
@@ -237,15 +241,10 @@ export default function PrintLabelsModal({ isOpen, onClose }: PrintLabelsModalPr
   const printSelected = async () => {
     const selected = products.filter((p) => p.id != null && selectedIds.has(p.id as number));
     const branding = await fetchStoreBranding();
-    const win = window.open("", "_blank", "width=800,height=600");
-    if (!win) {
-      alert(t("printlabels.popuperror"));
-      return;
-    }
-    win.document.write(buildLabelsHtml(selected, formatPrice, { storeName: branding.storeName }));
-    win.document.close();
-    win.focus();
-    win.print();
+    printHtml(buildLabelsHtml(selected, formatPrice, t("printlabels.title"), {
+      storeName: branding.storeName,
+      identityHtml: brandingIdentityHtml(branding),
+    }));
   };
 
   return (

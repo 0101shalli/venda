@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { jsPDF } from "jspdf";
 import { useCurrency } from "../context/CurrencyContext";
 import { useLanguage } from "../context/LanguageContext";
-import { fetchStoreBranding, type StoreBranding } from "../components/creditsShared";
+import { brandingIdentityLines, fetchStoreBranding, type StoreBranding } from "../components/creditsShared";
 import { printReceipt } from "../utils/receipt";
+import { formatDate } from "../utils/locale";
 import { getAuth } from "../services/auth";
 import { firstError, isEmail, isPastDate, isPersonName, isPhone, readImage, shrinkImage } from "../utils/validation";
 
@@ -567,8 +568,8 @@ function BorrowCardsModal({
                   <div className="text-xs text-slate-500 dark:text-slate-400">
                     Paid {formatPrice(card.amount_paid)} · {card.duration_value} {card.duration_type}
                     {Number(card.total_installments) > 0 ? ` · ${card.paid_installments ?? 0}/${card.total_installments} installments` : ""}
-                    {card.next_installment_date && Number(card.paid_installments ?? 0) < Number(card.total_installments) ? ` · next ${new Date(card.next_installment_date).toLocaleDateString()}` : ""}
-                    {card.end_date ? ` · due ${new Date(card.end_date).toLocaleDateString()}` : ""}
+                    {card.next_installment_date && Number(card.paid_installments ?? 0) < Number(card.total_installments) ? ` · next ${formatDate(card.next_installment_date)}` : ""}
+                    {card.end_date ? ` · due ${formatDate(card.end_date)}` : ""}
                   </div>
                 </div>
                 <button
@@ -824,14 +825,14 @@ function CardDetailModal({ cardId, onClose, onChanged }: { cardId: number; onClo
                 <p className="text-xs text-slate-400">{t("lending.nextinstallment")}</p>
                 <p className={`font-semibold ${card.next_installment_date && Number(card.paid_installments ?? 0) < Number(card.total_installments) ? "text-slate-800 dark:text-white" : "text-slate-400"}`}>
                   {card.next_installment_date && Number(card.paid_installments ?? 0) < Number(card.total_installments)
-                    ? new Date(card.next_installment_date).toLocaleDateString()
+                    ? formatDate(card.next_installment_date)
                     : "—"}
                 </p>
               </div>
               <div>
                 <p className="text-xs text-slate-400">{t("lending.due")}</p>
                 <p className="font-semibold text-slate-800 dark:text-white">
-                  {card.end_date ? new Date(card.end_date).toLocaleDateString() : "—"}
+                  {card.end_date ? formatDate(card.end_date) : "—"}
                 </p>
               </div>
             </div>
@@ -963,7 +964,7 @@ function CardDetailModal({ cardId, onClose, onChanged }: { cardId: number; onClo
               <div className="mt-4 rounded-2xl border border-slate-200 dark:border-slate-700 p-4">
                 <p className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{t("lending.extendborrowcard")}</p>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mb-2">
-                  {t("lending.currentenddate")} {card.end_date ? new Date(card.end_date).toLocaleDateString() : "—"}
+                  {t("lending.currentenddate")} {card.end_date ? formatDate(card.end_date) : "—"}
                 </p>
                 <div className="flex gap-2">
                   <input
@@ -1031,9 +1032,9 @@ function VerifyLetterModal({ account, onClose }: { account: LendingAccount; onCl
     .filter((c: any) => c.status !== "paid" && c.status !== "cancelled")
     .reduce((sum: number, c: any) => sum + Math.max(0, Number(c.total_amount) - Number(c.amount_paid)), 0);
 
-  const dateStr = new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
-  const openedDate = fullAccount?.created_at ? new Date(fullAccount.created_at).toLocaleDateString() : "—";
-  const storeName = branding?.storeName || "General Store";
+  const dateStr = formatDate(new Date(), { year: "numeric", month: "long", day: "numeric" });
+  const openedDate = fullAccount?.created_at ? formatDate(fullAccount.created_at) : "—";
+  const storeName = branding?.storeName || t("settings.defaultstore");
   const contactLine = [branding?.storeLocation, branding?.storeContact1, branding?.storeContact2, branding?.storeEmail, branding?.storeWebsite].filter(Boolean).join(" · ");
   const phone = branding?.storeContact1 || branding?.storeContact2 || "";
   const email = branding?.storeEmail || "";
@@ -1101,8 +1102,16 @@ function VerifyLetterModal({ account, onClose }: { account: LendingAccount; onCl
 
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(15);
-      pdf.text(b.storeName || "General Store", pageW / 2, y, { align: "center" });
+      pdf.text(b.storeName, pageW / 2, y, { align: "center" });
       y += 7;
+
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(10);
+      for (const line of brandingIdentityLines(b)) {
+        const wrapped = pdf.splitTextToSize(line, contentW);
+        pdf.text(wrapped, pageW / 2, y - 1, { align: "center" });
+        y += wrapped.length * 4.4;
+      }
 
       if (headerContact) {
         pdf.setFont("helvetica", "normal");
@@ -1167,7 +1176,7 @@ function VerifyLetterModal({ account, onClose }: { account: LendingAccount; onCl
       pdf.setFont("helvetica", "bold");
       pdf.text("______________________", margin, y);
       y += 6;
-      pdf.text(b.storeName || "General Store", margin, y);
+      pdf.text(b.storeName, margin, y);
       y += 8;
 
       pdf.setFont("helvetica", "normal");
@@ -1277,6 +1286,9 @@ function VerifyLetterModal({ account, onClose }: { account: LendingAccount; onCl
                     <img src={branding.storeLogo} alt="logo" className="max-h-[44px] max-w-[110px] object-contain block mx-auto mb-2" />
                   ) : null}
                   <div className="text-base font-bold text-slate-900">{storeName}</div>
+                  {branding && brandingIdentityLines(branding).map((line) => (
+                    <div key={line} className="text-[12px] text-slate-700">{line}</div>
+                  ))}
                   {contactLine ? <div className="mt-1 text-[11px] leading-relaxed text-slate-500">{contactLine}</div> : null}
                 </div>
                 <div className="mt-4 text-right">

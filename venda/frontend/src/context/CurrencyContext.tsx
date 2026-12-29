@@ -1,3 +1,5 @@
+import { formatNumber } from "../utils/locale";
+import { useLanguage } from "./LanguageContext";
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 
 interface CurrencyContextType {
@@ -10,6 +12,7 @@ const CurrencyContext = createContext<CurrencyContextType | undefined>(undefined
 
 export function CurrencyProvider({ children }: { children: React.ReactNode }) {
   const [currencySymbol, setCurrencySymbol] = useState("XAF");
+  const { lang } = useLanguage();
 
   const loadSettings = useCallback(() => {
     fetch("/api/settings")
@@ -26,9 +29,9 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
 
   const formatPrice = useCallback(
     (amount: number) => {
-      return `${currencySymbol} ${Number(amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      return `${currencySymbol} ${formatNumber(amount, { minimumFractionDigits: 2, maximumFractionDigits: 2 }, lang)}`;
     },
-    [currencySymbol]
+    [currencySymbol, lang]
   );
 
   return (

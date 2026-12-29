@@ -32,7 +32,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 try:
     from .database import convert_venda2_db, create_db_and_tables, engine, get_session, is_venda2_db
     from .models import User, Product, Batch, InventoryTransaction, Sale, SaleItem, SystemSetting, UserSession, ActivityLog, StoreCredit, LendingAccount, BorrowCard, BorrowCardItem, PaymentGateway, PaymentTransaction, FinancialEntry
-    from . import access, id_check, payments, validation
+    from . import access, id_check, payments, print_text, validation
     from .utils import build_labels, build_receipt, list_system_printers, print_receipt_with_timeout
 except (ImportError, SystemError):
     from database import convert_venda2_db, create_db_and_tables, engine, get_session, is_venda2_db
@@ -40,6 +40,7 @@ except (ImportError, SystemError):
     import access
     import id_check
     import payments
+    import print_text
     import validation
     from utils import build_labels, build_receipt, list_system_printers, print_receipt_with_timeout
 
@@ -458,6 +459,8 @@ def startup_event() -> None:
             "receipt_printing": "false",
             "card_button_disabled": "false",
             "store_name": "",
+            "store_description": "",
+            "store_id_number": "",
             "store_logo": "",
             "store_contact1": "",
             "store_contact2": "",
@@ -692,6 +695,8 @@ def get_settings(request: Request):
         receipt_printing = _get_setting(session, "receipt_printing") or "false"
         card_button_disabled = _get_setting(session, "card_button_disabled") or "false"
         store_name = _get_setting(session, "store_name") or ""
+        store_description = _get_setting(session, "store_description") or ""
+        store_id_number = _get_setting(session, "store_id_number") or ""
         store_logo = _get_setting(session, "store_logo") or ""
         store_contact1 = _get_setting(session, "store_contact1") or ""
         store_contact2 = _get_setting(session, "store_contact2") or ""
@@ -711,6 +716,8 @@ def get_settings(request: Request):
         "receipt_printing": receipt_printing,
         "card_button_disabled": card_button_disabled,
         "store_name": store_name,
+        "store_description": store_description,
+        "store_id_number": store_id_number,
         "store_logo": store_logo,
         "store_contact1": store_contact1,
         "store_contact2": store_contact2,
@@ -738,6 +745,9 @@ def update_settings(request: Request, body: dict):
     ):
         if field in body:
             body[field] = check(body[field], label)
+    for field, limit, label in (("store_description", 200, "Store description"), ("store_id_number", 50, "Shop ID number")):
+        if field in body:
+            body[field] = validation.clean_line(body[field], limit, label)
     if "printer_type" in body and body["printer_type"] not in PRINTER_TYPES:
         raise HTTPException(status_code=400, detail="Unknown printer type")
     with get_session() as session:
@@ -752,6 +762,9 @@ def update_settings(request: Request, body: dict):
             _set_setting(session, "card_button_disabled", str(body["card_button_disabled"]))
         if "store_name" in body:
             _set_setting(session, "store_name", str(body["store_name"]))
+        for field in ("store_description", "store_id_number"):
+            if field in body:
+                _set_setting(session, field, body[field])
         if "store_logo" in body:
             _set_setting(session, "store_logo", str(body["store_logo"]))
         if "store_contact1" in body:
@@ -1744,7 +1757,7 @@ def get_sales():
         return result
 
 
-def _print_receipt(receipt: dict, printer: tuple[str, str] | None = None) -> None:
+def _print_receipt(receipt: dict, lang: str, printer: tuple[str, str] | None = None) -> None:
     """Print a receipt with the store's branding; raises HTTP 503 if it fails.
 
     `printer` is (type, device); the printer saved in Settings when left out.
@@ -1754,7 +1767,8 @@ def _print_receipt(receipt: dict, printer: tuple[str, str] | None = None) -> Non
             return (_get_setting(session, key) or "").strip()
 
         store = {
-            "name": setting("store_name"),
+            "name": setting("store_name") or print_text.TEXT[lang]["store"].upper(),
+            "identity": print_text.identity_lines(setting("store_description"), setting("store_id_number"), lang),
             "logo": setting("store_logo"),
             "contacts": [
                 v for v in (
@@ -1789,8 +1803,9 @@ class LabelPrintRequest(BaseModel):
 
 
 @app.post("/api/print/labels")
-def print_labels(body: LabelPrintRequest):
+def print_labels(request: Request, body: LabelPrintRequest):
     """Print product labels on the POS printer."""
+    lang = print_text.request_language(request)
     if not body.items:
         raise HTTPException(status_code=400, detail="Select at least one product")
     if any(i.copies < 1 for i in body.items):
@@ -1810,7 +1825,7 @@ def print_labels(body: LabelPrintRequest):
             labels.append({
                 "name": product.name,
                 "barcode": product.barcode,
-                "price": f"{currency} {product.selling_price:,.2f}",
+                "price": f"{currency} {print_text.money(product.selling_price, lang)}",
                 "copies": item.copies,
             })
         store_name = _get_setting(session, "store_name") or ""
@@ -1840,8 +1855,8 @@ class ReceiptPrintRequest(BaseModel):
 
 
 @app.post("/api/print/receipt")
-def print_receipt(body: ReceiptPrintRequest):
-    _print_receipt(body.dict())
+def print_receipt(request: Request, body: ReceiptPrintRequest):
+    _print_receipt(body.dict(), print_text.request_language(request))
     return {"message": "Receipt printed"}
 
 
@@ -1859,27 +1874,31 @@ def print_test_page(request: Request, body: PrinterTestRequest):
     if body.printer_type not in PRINTER_TYPES:
         raise HTTPException(status_code=400, detail="Unknown printer type")
     device = validation.clean_printer_device(body.printer_device, body.printer_type)
+    lang = print_text.request_language(request)
+    t, money = print_text.TEXT[lang], print_text.money
     _print_receipt({
-        "title": "PRINTER TEST",
+        "title": t["test_title"],
         "info": [
-            ["Date", datetime.now().strftime("%Y-%m-%d %H:%M")],
-            ["Printer", device or "Default"],
-            ["User", request.state.caller["username"]],
+            [t["date"], print_text.date_time(datetime.now(), lang)],
+            [t["printer"], device or t["default"]],
+            [t["user"], request.state.caller["username"]],
         ],
-        "items": [{"name": "Sample item", "detail": "2 x 500.00", "total": "1,000.00"}],
-        "totals": [["TOTAL", "1,000.00"]],
+        "items": [{"name": t["test_item"], "detail": f"2 x {money(500, lang)}", "total": money(1000, lang)}],
+        "totals": [[t["total"], money(1000, lang)]],
         "barcode": "7501234567893",
-        "footer": "If you can read this, the printer works.",
-    }, (body.printer_type, device))
+        "footer": t["test_footer"],
+    }, lang, (body.printer_type, device))
     return {"message": "Test page printed"}
 
 
 @app.post("/api/sales/{sale_id}/receipt")
-def print_sale_receipt(sale_id: int):
+def print_sale_receipt(request: Request, sale_id: int):
     """Print a new sale's receipt, if automatic receipts are enabled.
 
     Separate from recording the sale so a slow printer never delays checkout.
     """
+    lang = print_text.request_language(request)
+    t, money = print_text.TEXT[lang], print_text.money
     with get_session() as session:
         if (_get_setting(session, "receipt_printing") or "false") != "true":
             return {"printed": False}
@@ -1891,33 +1910,33 @@ def print_sale_receipt(sale_id: int):
         items = []
         for item in session.exec(select(SaleItem).where(SaleItem.sale_id == sale.id)).all():
             product = session.get(Product, item.product_id)
-            name = product.name if product else "Item"
+            name = product.name if product else t["item"]
             quantity, price = item.quantity, item.unit_price
             if item.is_bulk and item.bulk_units and item.bulk_quantity:
-                name, quantity = f"{name} (BULK)", item.bulk_units
+                name, quantity = f"{name} ({t['bulk']})", item.bulk_units
                 price = round(item.unit_price * item.bulk_quantity, 2)
                 # unit_price was rounded when stored; prefer the exact pack price.
                 if product and abs(product.bulk_price - price) <= 0.01 * item.bulk_quantity:
                     price = product.bulk_price
             items.append({
                 "name": name,
-                "detail": f"{quantity} x {price:,.2f}",
-                "total": f"{quantity * price:,.2f}",
+                "detail": f"{quantity} x {money(price, lang)}",
+                "total": money(quantity * price, lang),
             })
         # Timestamps are stored in UTC; the customer expects local time.
         local_time = sale.timestamp.replace(tzinfo=timezone.utc).astimezone()
         receipt = {
             "info": [
-                ["Invoice", sale.invoice_number],
-                ["Date", local_time.strftime("%Y-%m-%d %H:%M")],
-                ["Cashier", cashier.username if cashier else "N/A"],
-                ["Payment", sale.payment_method],
+                [t["invoice"], sale.invoice_number],
+                [t["date"], print_text.date_time(local_time, lang)],
+                [t["cashier"], cashier.username if cashier else t["none"]],
+                [t["payment"], print_text.payment(sale.payment_method, lang)],
             ],
             "items": items,
-            "totals": [["TOTAL", f"{currency} {sale.total_amount:,.2f}"]],
-            "footer": "THANK YOU!",
+            "totals": [[t["total"], f"{currency} {money(sale.total_amount, lang)}"]],
+            "footer": t["thanks"],
         }
-    _print_receipt(receipt)
+    _print_receipt(receipt, lang)
     return {"printed": True}
 
 
@@ -2425,88 +2444,80 @@ def get_activity_logs(username: str = "", action: str = "", user_id: int = 0, ho
         ]
 
 
-@app.get("/api/activity-logs/export")
-def export_activity_logs_pdf(username: str = "", action: str = "", user_id: int = 0, hours: int = 0, limit: int = Query(5000, ge=1, le=10000)):
+def _activity_pdf(session, lang: str, title: str, info: list[tuple[str, str]], records, filename: str) -> Response:
+    """Activity log as a PDF, headed by the store's branding."""
     from fpdf import FPDF
+
+    t, clean = print_text.TEXT[lang], print_text.latin1
+
+    def setting(key: str) -> str:
+        return (_get_setting(session, key) or "").strip()
+
+    pdf = FPDF()
+    pdf.add_page()
+
+    def centered(value: str, size: int, height: float, style: str = "") -> None:
+        pdf.set_font("Helvetica", style, size)
+        pdf.multi_cell(0, height, clean(value), align="C", new_x="LMARGIN", new_y="NEXT")
+
+    centered(title, 16, 10, "B")
+    pdf.ln(2)
+    centered(setting("store_name") or t["store"], 11, 7)
+    for line in print_text.identity_lines(setting("store_description"), setting("store_id_number"), lang):
+        centered(line, 9, 5)
+    contact = "; ".join(v for v in map(setting, (
+        "store_contact1", "store_contact2", "store_email", "store_website", "store_location")) if v)
+    if contact:
+        centered(contact, 8, 5)
+
+    pdf.set_font("Helvetica", "", 11)
+    for label, value in (
+        *info,
+        (t["generated"], print_text.date_time(datetime.utcnow(), lang) + " UTC"),
+        (t["total_activities"], str(len(records))),
+    ):
+        pdf.cell(0, 7, clean(f"{label}: {value}"), ln=True)
+    pdf.ln(4)
+
+    widths = (30, 55, 105)
+
+    def row(values, **style) -> None:
+        for index, (width, value) in enumerate(zip(widths, values)):
+            text = clean(value)
+            while text and pdf.get_string_width(text) > width - 2:
+                text = text[:-1]
+            pdf.cell(width, 8, text, border=1, ln=index == len(widths) - 1, **style)
+
+    pdf.set_font("Helvetica", "B", 10)
+    pdf.set_fill_color(230, 230, 230)
+    row((t["datetime"], t["action"], t["details"]), fill=True)
+    pdf.set_font("Helvetica", "", 9)
+    for r in records:
+        row((
+            print_text.date_time(r.timestamp, lang) if r.timestamp else "",
+            print_text.action(r.action, lang),
+            " ".join((r.details or "").split()),
+        ))
+    return Response(
+        content=bytes(pdf.output()),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
+    )
+
+
+@app.get("/api/activity-logs/export")
+def export_activity_logs_pdf(request: Request, username: str = "", action: str = "", user_id: int = 0, hours: int = 0, limit: int = Query(5000, ge=1, le=10000)):
+    lang = print_text.request_language(request)
+    t = print_text.TEXT[lang]
     with get_session() as session:
         records = _query_activity_logs(session, username, action, user_id, hours, limit)
-        user_label = "All users"
-        if user_id:
-            u = session.get(User, user_id)
-            if u:
-                user_label = u.full_name or u.username
-        if username.strip():
-            user_label = username
-        range_label = "All time" if not hours else _hours_to_range_label(hours)
-
-        pdf = FPDF()
-        pdf.add_page()
-        store_name = (_get_setting(session, "store_name") or "").strip() or "General Store"
-        store_contact = "; ".join(
-            v
-            for v in [
-                (_get_setting(session, "store_contact1") or "").strip(),
-                (_get_setting(session, "store_contact2") or "").strip(),
-                (_get_setting(session, "store_email") or "").strip(),
-                (_get_setting(session, "store_website") or "").strip(),
-                (_get_setting(session, "store_location") or "").strip(),
-            ]
-            if v
+        user = session.get(User, user_id) if user_id else None
+        user_label = username.strip() or ((user.full_name or user.username) if user else t["all_users"])
+        return _activity_pdf(
+            session, lang, t["system_log"],
+            [(t["user"], user_label), (t["range"], print_text.time_range(hours, lang))],
+            records, "system_activity_log.pdf",
         )
-        pdf.set_font("Helvetica", "B", 16)
-        pdf.cell(0, 10, "System Activity Log Report", ln=True, align="C")
-        pdf.ln(2)
-        pdf.set_font("Helvetica", "", 11)
-        pdf.cell(0, 7, store_name, ln=True, align="C")
-        if store_contact:
-            pdf.set_font("Helvetica", "", 8)
-            pdf.cell(0, 5, store_contact[:90], ln=True, align="C")
-        pdf.set_font("Helvetica", "", 11)
-        pdf.cell(0, 7, f"User: {user_label}", ln=True)
-        pdf.cell(0, 7, f"Time range: {range_label}", ln=True)
-        pdf.cell(0, 7, f"Generated: {datetime.utcnow().strftime('%Y-%m-%d %H:%M')} UTC", ln=True)
-        pdf.cell(0, 7, f"Total activities: {len(records)}", ln=True)
-        pdf.ln(4)
-
-        col_w = [25, 55, 105]
-        pdf.set_font("Helvetica", "B", 10)
-        pdf.set_fill_color(230, 230, 230)
-        pdf.cell(col_w[0], 8, "Date/Time", border=1, fill=True)
-        pdf.cell(col_w[1], 8, "Action", border=1, fill=True)
-        pdf.cell(col_w[2], 8, "Details", border=1, fill=True, ln=True)
-
-        pdf.set_font("Helvetica", "", 9)
-        for r in records:
-            ts = r.timestamp.strftime("%Y-%m-%d %H:%M") if r.timestamp else ""
-            details = (r.details or "")[:100]
-            pdf.cell(col_w[0], 8, ts, border=1)
-            pdf.cell(col_w[1], 8, r.action, border=1)
-            pdf.cell(col_w[2], 8, details, border=1, ln=True)
-
-        from fastapi.responses import Response as FastAPIResponse
-        return FastAPIResponse(
-            content=bytes(pdf.output()),
-            media_type="application/pdf",
-            headers={
-                "Content-Disposition": "attachment; filename=system_activity_log.pdf"
-            },
-        )
-
-
-def _hours_to_range_label(hours: int) -> str:
-    if hours <= 0:
-        return "All time"
-    if hours < 24:
-        return "Last 1 hour"
-    if hours == 24:
-        return "Last 24 hours"
-    if hours == 168:
-        return "Last 1 week"
-    if hours == 720:
-        return "Last 1 month"
-    if hours == 8760:
-        return "Last 1 year"
-    return f"Last {hours} hours"
 
 
 @app.get("/api/activity-logs/user/{user_id}")
@@ -2534,7 +2545,9 @@ def get_user_activity_logs(user_id: int, limit: int = Query(500, ge=1, le=5000))
 
 
 @app.get("/api/activity-logs/user/{user_id}/pdf")
-def user_activity_logs_pdf(user_id: int):
+def user_activity_logs_pdf(request: Request, user_id: int):
+    lang = print_text.request_language(request)
+    t = print_text.TEXT[lang]
     with get_session() as session:
         user = session.get(User, user_id)
         if not user:
@@ -2544,59 +2557,10 @@ def user_activity_logs_pdf(user_id: int):
             .where(ActivityLog.user_id == user_id)
             .order_by(ActivityLog.timestamp.desc())
         ).all()
-
-        from fpdf import FPDF
-
-        pdf = FPDF()
-        pdf.add_page()
-        store_name = (_get_setting(session, "store_name") or "").strip() or "General Store"
-        store_contact = "; ".join(
-            v
-            for v in [
-                (_get_setting(session, "store_contact1") or "").strip(),
-                (_get_setting(session, "store_contact2") or "").strip(),
-                (_get_setting(session, "store_email") or "").strip(),
-                (_get_setting(session, "store_website") or "").strip(),
-                (_get_setting(session, "store_location") or "").strip(),
-            ]
-            if v
-        )
-        pdf.set_font("Helvetica", "B", 16)
-        pdf.cell(0, 10, "User Activity Report", ln=True, align="C")
-        pdf.ln(2)
-        pdf.set_font("Helvetica", "", 11)
-        pdf.cell(0, 7, store_name, ln=True, align="C")
-        if store_contact:
-            pdf.set_font("Helvetica", "", 8)
-            pdf.cell(0, 5, store_contact[:90], ln=True, align="C")
-        pdf.set_font("Helvetica", "", 11)
-        pdf.cell(0, 7, f"User: {user.full_name or user.username}  ({user.role})", ln=True)
-        pdf.cell(0, 7, f"Generated: {datetime.utcnow().strftime('%Y-%m-%d %H:%M')} UTC", ln=True)
-        pdf.cell(0, 7, f"Total activities: {len(records)}", ln=True)
-        pdf.ln(4)
-
-        col_w = [25, 55, 105]
-        pdf.set_font("Helvetica", "B", 10)
-        pdf.set_fill_color(230, 230, 230)
-        pdf.cell(col_w[0], 8, "Date/Time", border=1, fill=True)
-        pdf.cell(col_w[1], 8, "Action", border=1, fill=True)
-        pdf.cell(col_w[2], 8, "Details", border=1, fill=True, ln=True)
-
-        pdf.set_font("Helvetica", "", 9)
-        for r in records:
-            ts = r.timestamp.strftime("%Y-%m-%d %H:%M") if r.timestamp else ""
-            details = (r.details or "")[:100]
-            pdf.cell(col_w[0], 8, ts, border=1)
-            pdf.cell(col_w[1], 8, r.action, border=1)
-            pdf.cell(col_w[2], 8, details, border=1, ln=True)
-
-        from fastapi.responses import Response as FastAPIResponse
-        return FastAPIResponse(
-            content=bytes(pdf.output()),
-            media_type="application/pdf",
-            headers={
-                "Content-Disposition": f"attachment; filename=activity_report_{user.username}.pdf"
-            },
+        role = print_text.ROLES[lang].get(user.role, user.role)
+        return _activity_pdf(
+            session, lang, t["user_log"], [(t["user"], f"{user.full_name or user.username} ({role})")],
+            records, f"activity_report_{user.id}.pdf",
         )
 
 

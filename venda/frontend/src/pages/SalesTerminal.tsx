@@ -5,6 +5,8 @@ import { useCurrency } from "../context/CurrencyContext";
 import { useLanguage } from "../context/LanguageContext";
 import { getAuth } from "../services/auth";
 import { printReceipt } from "../utils/receipt";
+import { formatDateTime, paymentLabel } from "../utils/locale";
+import { brandingIdentityLines } from "../components/creditsShared";
 import { useKeyboardScanner } from "../hooks/useKeyboardScanner";
 
 type CartItem = ProductInfo & { quantity: number; bargainPrice?: number; bargainType?: "auto" | "manual" };
@@ -1129,7 +1131,10 @@ export default function SalesTerminal() {
     cashGiven?: number;
     change?: number;
   } | null>(null);
-  const [storeName, setStoreName] = useState("GENERAL STORE");
+  const [savedStoreName, setStoreName] = useState("");
+  const storeName = savedStoreName || t("settings.defaultstore").toUpperCase();
+  const [storeDescription, setStoreDescription] = useState("");
+  const [storeIdNumber, setStoreIdNumber] = useState("");
   const [storeLogo, setStoreLogo] = useState("");
   const [storeContact1, setStoreContact1] = useState("");
   const [storeContact2, setStoreContact2] = useState("");
@@ -1175,6 +1180,8 @@ export default function SalesTerminal() {
         setActiveGateway(gws.length > 0 ? gws[0] : null);
         if (!gws.length && !cardDisabled) setCardDisabled(true);
         if (settings.store_name && settings.store_name.trim()) setStoreName(settings.store_name.trim());
+        setStoreDescription(settings.store_description || "");
+        setStoreIdNumber(settings.store_id_number || "");
         if (settings.store_logo) setStoreLogo(settings.store_logo);
         if (settings.store_contact1) setStoreContact1(settings.store_contact1);
         if (settings.store_contact2) setStoreContact2(settings.store_contact2);
@@ -1331,7 +1338,7 @@ export default function SalesTerminal() {
         lines: cartSnapshot,
         total: saleTotal,
         payment: paymentMethod,
-        date: new Date().toLocaleString(),
+        date: new Date().toISOString(),
         cashierName: auth?.username || "",
         ...(tendered != null
           ? { cashGiven: tendered, change: Math.max(0, tendered - saleTotal) }
@@ -1368,9 +1375,9 @@ export default function SalesTerminal() {
       await printReceipt({
         info: [
           [t("sales.invoice"), receiptPreview.invoice],
-          [t("sales.date"), receiptPreview.date],
+          [t("sales.date"), formatDateTime(receiptPreview.date)],
           [t("sales.cashier"), receiptPreview.cashierName || "N/A"],
-          [t("sales.payment"), receiptPreview.payment],
+          [t("sales.payment"), paymentLabel(t, receiptPreview.payment)],
         ],
         items: receiptPreview.lines.map((l) => ({
           name: l.bulk ? `${l.name} (${t("sales.bulk")})` : l.name,
@@ -1476,6 +1483,9 @@ export default function SalesTerminal() {
                 )}
                 {!storeLogo && <div>&nbsp;</div>}
                 <div style={{ color: "var(--color-text-muted)" }}>{storeName}</div>
+                {brandingIdentityLines({ storeDescription, storeIdNumber }).map((line) => (
+                  <div key={line} style={{ color: "var(--color-text-muted)" }}>{line}</div>
+                ))}
                 <div style={{ color: "var(--color-text-muted)" }}>
                   {[storeContact1, storeContact2, storeEmail, storeWebsite, storeLocation].filter(Boolean).join(" · ")}
                 </div>
@@ -1483,9 +1493,9 @@ export default function SalesTerminal() {
               <div className="my-2 text-center">{"=".repeat(34)}</div>
               <div style={{ color: "var(--color-text-muted)" }}>
                 <div>{t("sales.invoice")}: {receiptPreview.invoice}</div>
-                <div>{t("sales.date")}: {receiptPreview.date}</div>
+                <div>{t("sales.date")}: {formatDateTime(receiptPreview.date)}</div>
                 <div>{t("sales.cashier")}: {receiptPreview.cashierName || "N/A"}</div>
-                <div>{t("sales.payment")}: {receiptPreview.payment}</div>
+                <div>{t("sales.payment")}: {paymentLabel(t, receiptPreview.payment)}</div>
               </div>
               <div className="my-2">{"-".repeat(34)}</div>
               {receiptPreview.lines.map((l, i) => (
@@ -1758,7 +1768,7 @@ export default function SalesTerminal() {
               lines: cartSnapshot,
               total: saleTotal,
               payment: "MoMo",
-              date: new Date().toLocaleString(),
+              date: new Date().toISOString(),
               cashierName: auth?.username || "",
             });
             showToast("success", t("sales.momo.success.desc"), t("sales.momo.success"));

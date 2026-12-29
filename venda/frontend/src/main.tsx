@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router-dom";
 import { ThemeProvider } from "./context/ThemeContext";
 import App from "./App";
 import { clearAuth, getAuth } from "./services/auth";
+import { getLang } from "./utils/locale";
 import "./styles.css";
 
 const originalFetch = window.fetch.bind(window);
@@ -16,6 +17,7 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   }
   const headers = new Headers(init?.headers);
   headers.set("Authorization", `Bearer ${token}`);
+  headers.set("X-Lang", getLang()); // the language of printed documents
   const response = await originalFetch(input, { ...init, headers });
   // The session ended (12 hours, disabled account, new password): sign in again.
   if (response.status === 401 && getAuth()?.token === token) {

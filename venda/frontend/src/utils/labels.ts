@@ -1,6 +1,7 @@
 import JsBarcode from "jsbarcode";
 import { Product } from "../components/ProductModal";
 import { barcodeFormat } from "./barcode";
+import { escapeHtml } from "./locale";
 
 /**
  * Renders a crisp SVG barcode element for a product. Returns the SVG node,
@@ -71,7 +72,8 @@ export async function barcodeToPngDataUrl(product: Product): Promise<string | nu
 export function buildLabelsHtml(
   products: Product[],
   priceText: (amount: number) => string,
-  branding?: { storeName?: string; storeLogo?: string; contactHtml?: string },
+  title: string,
+  branding: { storeName: string; identityHtml: string },
 ): string {
   const labels = products
     .map((p) => {
@@ -95,14 +97,12 @@ export function buildLabelsHtml(
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>Product Barcode Labels</title>
+  <title>${escapeHtml(title)}</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: Arial, Helvetica, sans-serif; background: #fff; }
     .brand-header { text-align:center; padding:6px 8px 8px; }
-    .brand-header img { max-height:44px; max-width:110px; object-fit:contain; display:block; margin:0 auto 4px; }
     .brand-name { font-size:12px; color:#333; letter-spacing:0.5px; }
-    .brand-contact { border-top:1px solid #ccc; margin-top:6px; padding-top:6px; font-size:8px; color:#555; text-align:center; line-height:1.5; }
     .page { display: flex; flex-wrap: wrap; justify-content: flex-start; padding: 8px; }
     .label {
       width: 70mm;
@@ -129,16 +129,8 @@ export function buildLabelsHtml(
   </style>
 </head>
 <body>
-  ${branding ? `<div class="brand-header">${branding.storeLogo ? `<img src="${branding.storeLogo}" alt="logo" />` : ""}<div class="brand-name">${branding.storeName || "General Store"}</div>${branding.contactHtml || ""}</div>` : ""}
+  <div class="brand-header"><div class="brand-name">${escapeHtml(branding.storeName)}</div>${branding.identityHtml}</div>
   <div class="page">${labels}</div>
 </body>
 </html>`;
-}
-
-function escapeHtml(value: string): string {
-  return String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
 }

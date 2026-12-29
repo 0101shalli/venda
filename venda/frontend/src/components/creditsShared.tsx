@@ -2,12 +2,8 @@ import { useEffect, useRef } from "react";
 import JsBarcode from "jsbarcode";
 import { barcodeFormat } from "../utils/barcode";
 import { printReceipt } from "../utils/receipt";
+import { escapeHtml, getLang } from "../utils/locale";
 import translations from "../i18n/translations";
-
-export function getLang(): "en" | "fr" {
-  const stored = localStorage.getItem("app_lang");
-  return stored === "fr" ? "fr" : "en";
-}
 
 export function getT(): (key: string) => string {
   const lang = getLang();
@@ -64,6 +60,8 @@ export function CreditBarcode({ value, label }: { value: string; label?: string 
 
 export type StoreBranding = {
   storeName: string;
+  storeDescription: string;
+  storeIdNumber: string;
   storeLogo: string;
   storeContact1: string;
   storeContact2: string;
@@ -73,7 +71,9 @@ export type StoreBranding = {
 };
 
 export const DEFAULT_BRANDING: StoreBranding = {
-  storeName: "GENERAL STORE",
+  storeName: "",
+  storeDescription: "",
+  storeIdNumber: "",
   storeLogo: "",
   storeContact1: "",
   storeContact2: "",
@@ -83,12 +83,14 @@ export const DEFAULT_BRANDING: StoreBranding = {
 };
 
 export async function fetchStoreBranding(): Promise<StoreBranding> {
-  const branding: StoreBranding = { ...DEFAULT_BRANDING };
+  const branding: StoreBranding = { ...DEFAULT_BRANDING, storeName: getT()("settings.defaultstore") };
   try {
     const res = await fetch("/api/settings");
     if (res.ok) {
       const data = await res.json();
       if (data.store_name && data.store_name.trim()) branding.storeName = data.store_name.trim();
+      branding.storeDescription = data.store_description || "";
+      branding.storeIdNumber = data.store_id_number || "";
       branding.storeLogo = data.store_logo || "";
       branding.storeContact1 = data.store_contact1 || "";
       branding.storeContact2 = data.store_contact2 || "";
@@ -107,6 +109,19 @@ export function printBrandingHeaderHtml(storeLogo: string): string {
     ? `<img src="${storeLogo}" alt="logo" style="max-height:44px;max-width:110px;object-fit:contain;display:block;margin-bottom:6px;" />`
     : "";
 }
+
+/** What goes directly under the shop name on every document. */
+export function brandingIdentityLines(b: Pick<StoreBranding, "storeDescription" | "storeIdNumber">): string[] {
+  const lines: string[] = [];
+  if (b.storeDescription) lines.push(b.storeDescription);
+  if (b.storeIdNumber) lines.push(`${getT()("print.idnumber")}: ${b.storeIdNumber}`);
+  return lines;
+}
+
+export const brandingIdentityHtml = (b: StoreBranding): string =>
+  brandingIdentityLines(b)
+    .map((line) => `<div style="font-size:11px;color:#475569;">${escapeHtml(line)}</div>`)
+    .join("");
 
 export function brandingContactLines(b: StoreBranding): string[] {
   const lines: string[] = [];

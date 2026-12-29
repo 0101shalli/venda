@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { useCurrency } from "../context/CurrencyContext";
 import { useLanguage } from "../context/LanguageContext";
-import { fetchStoreBranding, brandingContactLines } from "./creditsShared";
+import { fetchStoreBranding, brandingContactLines, brandingIdentityHtml } from "./creditsShared";
+import { escapeHtml, paymentLabel } from "../utils/locale";
+import { printHtml } from "../utils/printHtml";
 
 type Amounts = Record<string, number>;
 
@@ -144,9 +146,6 @@ function presetRange(preset: Preset): { start: string; end: string } {
   }
 }
 
-const escapeHtml = (value: string) =>
-  value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-
 function exportCsv(table: Table) {
   const quote = (v: Cell) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const csv = [table.headers, ...table.rows.map((r) => r.cells)].map((r) => r.map(quote).join(",")).join("\n");
@@ -159,9 +158,6 @@ function exportCsv(table: Table) {
 }
 
 async function printTables(tables: Table[], subtitle: string, format: (table: Table, cell: Cell, col: number) => string) {
-  // Open first: browsers block popups opened after an await.
-  const win = window.open("", "_blank");
-  if (!win) return;
   const branding = await fetchStoreBranding();
   const body = tables
     .map(
@@ -175,17 +171,15 @@ async function printTables(tables: Table[], subtitle: string, format: (table: Ta
           .join("")}</tbody></table></section>`,
     )
     .join("");
-  win.document.write(`<!DOCTYPE html><html><head><title>${escapeHtml(branding.storeName)}</title><style>
+  printHtml(`<!DOCTYPE html><html><head><title>${escapeHtml(branding.storeName)}</title><style>
     @page{margin:1.5cm}body{font-family:sans-serif;color:#1e293b;font-size:11px}
     header{text-align:center;margin-bottom:16px}h1{font-size:18px;margin:0}h2{font-size:14px;margin:18px 0 6px}
     header p{margin:2px 0;color:#64748b;font-size:10px}table{width:100%;border-collapse:collapse}
     th,td{padding:4px 6px;text-align:right;border-bottom:1px solid #e2e8f0}th:first-child,td:first-child{text-align:left}
     .heading td{font-weight:bold;background:#f1f5f9}.total td{font-weight:bold;border-top:1px solid #1e293b}
     .indent td:first-child{padding-left:20px}tr{break-inside:avoid}</style></head><body>
-    <header><h1>${escapeHtml(branding.storeName)}</h1><p>${escapeHtml(brandingContactLines(branding).join(" · "))}</p>
-    <p>${escapeHtml(subtitle)}</p></header>${body}
-    <script>window.onload=function(){window.print();window.close()}<\/script></body></html>`);
-  win.document.close();
+    <header><h1>${escapeHtml(branding.storeName)}</h1>${brandingIdentityHtml(branding)}<p>${escapeHtml(brandingContactLines(branding).join(" · "))}</p>
+    <p>${escapeHtml(subtitle)}</p></header>${body}</body></html>`);
 }
 
 function Kpi({ label, value, hint, negative }: { label: string; value: string; hint?: string; negative?: boolean }) {
@@ -507,7 +501,7 @@ export default function FinancialReports() {
   const methodTable: Table = {
     title: t("finance.receiptsbymethod"),
     headers: [t("finance.method"), t("common.amount")],
-    rows: cf.by_method.map((m) => ({ cells: [m.method, m.amount] })),
+    rows: cf.by_method.map((m) => ({ cells: [paymentLabel(t, m.method), m.amount] })),
     money: [1],
     filename: "receipts-by-method",
   };

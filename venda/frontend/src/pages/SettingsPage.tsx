@@ -116,6 +116,8 @@ export default function SettingsPage() {
   const [printers, setPrinters] = useState<{ name: string; is_default: boolean }[]>([]);
 
   const [storeName, setStoreName] = useState("");
+  const [storeDescription, setStoreDescription] = useState("");
+  const [storeIdNumber, setStoreIdNumber] = useState("");
   const [storeLogo, setStoreLogo] = useState("");
   const [storeContact1, setStoreContact1] = useState("");
   const [storeContact2, setStoreContact2] = useState("");
@@ -179,6 +181,8 @@ export default function SettingsPage() {
         setPrinterType(data.printer_type === "cups" ? "system" : data.printer_type || "system");
         setPrinterDevice(data.printer_device || "");
         setStoreName(data.store_name || "");
+        setStoreDescription(data.store_description || "");
+        setStoreIdNumber(data.store_id_number || "");
         setStoreLogo(data.store_logo || "");
         setStoreContact1(data.store_contact1 || "");
         setStoreContact2(data.store_contact2 || "");
@@ -941,6 +945,30 @@ export default function SettingsPage() {
                 <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">{t("settings.storename.leaveempty")}</p>
               </div>
               <div>
+                <label htmlFor="storedescription" className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">{t("settings.storedescription")}</label>
+                <input
+                  id="storedescription"
+                  type="text"
+                  maxLength={200}
+                  value={storeDescription}
+                  onChange={(e) => setStoreDescription(e.target.value)}
+                  placeholder={t("settings.storedescription.example")}
+                  className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
+                />
+              </div>
+              <div>
+                <label htmlFor="storeidnumber" className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">{t("settings.storeidnumber")}</label>
+                <input
+                  id="storeidnumber"
+                  type="text"
+                  maxLength={50}
+                  value={storeIdNumber}
+                  onChange={(e) => setStoreIdNumber(e.target.value)}
+                  placeholder={t("settings.storeidnumber.example")}
+                  className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
+                />
+              </div>
+              <div>
                 <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">{t("settings.contactinfo")}</label>
                 <p className="mb-2 text-xs text-slate-400 dark:text-slate-500">{t("settings.contactinfo.desc")}</p>
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -1065,7 +1093,7 @@ export default function SettingsPage() {
                     const res = await fetch("/api/settings", {
                       method: "PUT",
                       headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ store_name: storeName, store_logo: storeLogo, store_contact1: storeContact1, store_contact2: storeContact2, store_email: storeEmail, store_website: storeWebsite, store_location: storeLocation }),
+                      body: JSON.stringify({ store_name: storeName, store_description: storeDescription, store_id_number: storeIdNumber, store_logo: storeLogo, store_contact1: storeContact1, store_contact2: storeContact2, store_email: storeEmail, store_website: storeWebsite, store_location: storeLocation }),
                     });
                     if (!res.ok) {
                       const data = await res.json().catch(() => ({}));

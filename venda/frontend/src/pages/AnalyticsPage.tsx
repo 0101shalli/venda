@@ -1,7 +1,9 @@
 import { useEffect, useState, useMemo } from "react";
 import { useCurrency } from "../context/CurrencyContext";
 import { useLanguage } from "../context/LanguageContext";
-import { fetchStoreBranding, brandingContactLines } from "../components/creditsShared";
+import { fetchStoreBranding, brandingContactLines, brandingIdentityHtml } from "../components/creditsShared";
+import { escapeHtml, formatDate, formatNumber } from "../utils/locale";
+import { printHtml } from "../utils/printHtml";
 import FinancialReports from "../components/FinancialReports";
 
 interface RevenueTrend {
@@ -60,14 +62,10 @@ function printChartAsPdf(title: string, svgElement: Element | null) {
     svgClone.setAttribute("width", "800");
     svgClone.setAttribute("height", "400");
     const svgString = new XMLSerializer().serializeToString(svgClone);
-    const printWindow = window.open("", "_blank");
-    if (!printWindow) return;
-    printWindow.document.write(`<!DOCTYPE html><html><head><title>${title}</title>
+    printHtml(`<!DOCTYPE html><html><head><title>${title}</title>
       <style>@page{size:landscape;margin:1cm}body{margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;font-family:sans-serif}h1{font-size:18px;margin-bottom:8px;color:#1e293b}.chart-container{width:100%}svg{width:100%;height:auto}@media print{body{padding:0}}</style></head><body>
-      <div style="text-align:center;margin-bottom:12px;"><div style="font-size:15px;font-weight:bold;color:#1e293b;">${branding.storeName}</div><div style="font-size:8px;color:#64748b;">${brandingContactLines(branding).join(" · ")}</div></div>
-      <h1>${title}</h1><div class="chart-container">${svgString}</div>
-      <script>window.onload=function(){window.print();window.close()}<\/script></body></html>`);
-    printWindow.document.close();
+      <div style="text-align:center;margin-bottom:12px;"><div style="font-size:15px;font-weight:bold;color:#1e293b;">${escapeHtml(branding.storeName)}</div>${brandingIdentityHtml(branding)}<div style="font-size:8px;color:#64748b;">${escapeHtml(brandingContactLines(branding).join(" · "))}</div></div>
+      <h1>${title}</h1><div class="chart-container">${svgString}</div></body></html>`);
   });
 }
 
@@ -437,7 +435,7 @@ function RevenueTrendsChart({
           r="4.5"
           className="fill-sky-500 stroke-white dark:stroke-slate-900 cursor-pointer hover:fill-sky-400"
           strokeWidth="1.5"
-          onMouseEnter={(e) => onHover(e, new Date(p.data.date).toLocaleDateString(undefined, { month: "short", day: "numeric" }), `${currencySymbol}${p.data.revenue.toFixed(2)}`)}
+          onMouseEnter={(e) => onHover(e, formatDate(p.data.date, { month: "short", day: "numeric" }), `${currencySymbol}${p.data.revenue.toFixed(2)}`)}
           onMouseLeave={onLeave}
         />
       ))}
@@ -445,13 +443,13 @@ function RevenueTrendsChart({
       {trends.length > 1 && (
         <>
           <text x={points[0].x} y={h - 10} textAnchor="start" className="text-[10px] fill-slate-400 font-semibold">
-            {new Date(trends[0].date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+            {formatDate(trends[0].date, { month: "short", day: "numeric" })}
           </text>
           <text x={points[Math.floor(trends.length / 2)].x} y={h - 10} textAnchor="middle" className="text-[10px] fill-slate-400 font-semibold">
-            {new Date(trends[Math.floor(trends.length / 2)].date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+            {formatDate(trends[Math.floor(trends.length / 2)].date, { month: "short", day: "numeric" })}
           </text>
           <text x={points[trends.length - 1].x} y={h - 10} textAnchor="end" className="text-[10px] fill-slate-400 font-semibold">
-            {new Date(trends[trends.length - 1].date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+            {formatDate(trends[trends.length - 1].date, { month: "short", day: "numeric" })}
           </text>
         </>
       )}
@@ -500,7 +498,7 @@ function DailySalesChart({
           <g key={i}>
             <line x1={paddingLeft} y1={y} x2={w - paddingRight} y2={y} stroke="#334155" strokeDasharray="3 3" opacity="0.15" />
             <text x={paddingLeft - 10} y={y + 4} textAnchor="end" className="text-[10px] fill-slate-400 font-semibold">
-              {currencySymbol}{val.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+              {currencySymbol}{formatNumber(val, { maximumFractionDigits: 0 })}
             </text>
           </g>
         );
@@ -526,14 +524,14 @@ function DailySalesChart({
               onMouseEnter={(e) =>
                 onHover(
                   e,
-                  new Date(item.date).toLocaleDateString(undefined, { month: "short", day: "numeric" }),
+                  formatDate(item.date, { month: "short", day: "numeric" }),
                   `${currencySymbol}${item.revenue.toFixed(2)}`
                 )
               }
               onMouseLeave={onLeave}
             />
             <text x={x + barWidth / 2} y={h - 12} textAnchor="middle" className="text-[10px] fill-slate-400 font-semibold">
-              {new Date(item.date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+              {formatDate(item.date, { month: "short", day: "numeric" })}
             </text>
           </g>
         );
@@ -849,7 +847,7 @@ function InventoryValuationChart({
           <g key={i}>
             <line x1={paddingLeft} y1={y} x2={w - paddingRight} y2={y} stroke="#334155" strokeDasharray="3 3" opacity="0.15" />
             <text x={paddingLeft - 12} y={y + 4} textAnchor="end" className="text-[10px] fill-slate-400 font-semibold">
-              {currencySymbol}{val.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+              {currencySymbol}{formatNumber(val, { maximumFractionDigits: 0 })}
             </text>
           </g>
         );
@@ -870,7 +868,7 @@ function InventoryValuationChart({
           r="5"
           className="fill-emerald-500 stroke-white dark:stroke-slate-900 cursor-pointer hover:fill-emerald-400"
           strokeWidth="1.5"
-          onMouseEnter={(e) => onHover(e, new Date(p.data.date).toLocaleDateString(undefined, { month: "short", day: "numeric" }), `${t("analytics.valuation")}: ${currencySymbol}${p.data.value.toLocaleString(undefined, { minimumFractionDigits: 2 })}`)}
+          onMouseEnter={(e) => onHover(e, formatDate(p.data.date, { month: "short", day: "numeric" }), `${t("analytics.valuation")}: ${currencySymbol}${p.data.value.toLocaleString(undefined, { minimumFractionDigits: 2 })}`)}
           onMouseLeave={onLeave}
         />
       ))}
@@ -879,7 +877,7 @@ function InventoryValuationChart({
         const x = paddingLeft + (idx / Math.max(history.length - 1, 1)) * chartW;
         return (
           <text key={idx} x={x} y={h - 10} textAnchor="middle" className="text-[10px] fill-slate-400 font-semibold">
-            {new Date(item.date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+            {formatDate(item.date, { month: "short", day: "numeric" })}
           </text>
         );
       })}

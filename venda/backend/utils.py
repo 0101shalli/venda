@@ -79,7 +79,7 @@ def _printable(value) -> str:
     """Reduce text to ASCII: accented code pages differ between POS printers."""
     text = str(value if value is not None else "")
     for old, new in {"\u2014": "-", "\u2013": "-", "\u00d7": "x", "\u2019": "'", "\u00b7": "-", "\u2026": "...",
-                     "\u20ac": "EUR", "\u00a3": "GBP", "\u0153": "oe", "\u00e6": "ae"}.items():
+                     "\u00b0": "o", "\u20ac": "EUR", "\u00a3": "GBP", "\u0153": "oe", "\u00e6": "ae"}.items():
         text = text.replace(old, new)
     text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
     return re.sub(r"\s+", " ", "".join(c if c.isprintable() else " " for c in text)).strip()
@@ -118,7 +118,7 @@ def _logo_bytes(data_url: str) -> bytes:
 def build_receipt(store: dict, receipt: dict) -> bytes:
     """Lay out a receipt as ESC/POS bytes for an 80 mm thermal printer.
 
-    ``store``   : name, logo (data URL), contacts (list of str)
+    ``store``   : name, identity (lines under the name), logo (data URL), contacts (list of str)
     ``receipt`` : title, info [[label, value]], items [{name, detail, total}],
                   totals [[label, value]] (first one is emphasised), barcode, footer
     """
@@ -136,6 +136,8 @@ def build_receipt(store: dict, receipt: dict) -> bytes:
     out += _ESC_BOLD_ON + _ESC_SIZE_BIG
     wrapped(store.get("name") or "GENERAL STORE", RECEIPT_COLUMNS // 2)
     out += _ESC_SIZE_NORMAL + _ESC_BOLD_OFF
+    for line in store.get("identity") or []:
+        wrapped(line)
     for contact in store.get("contacts") or []:
         wrapped(contact)
     if receipt.get("title"):
