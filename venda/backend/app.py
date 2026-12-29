@@ -2152,12 +2152,13 @@ def create_refund(request: Request, body: dict):
         if quantity > sale_item.quantity:
             raise HTTPException(status_code=400, detail=f"Refund quantity cannot exceed the sold quantity ({sale_item.quantity})")
 
-        already_refunded = session.exec(
-            select(StoreCredit).where(StoreCredit.sale_item_id == sale_item.id)
-        ).first()
+        # An item can be refunded in several parts, so count all of them.
+        already_refunded = sum(session.exec(
+            select(StoreCredit.quantity).where(StoreCredit.sale_item_id == sale_item.id)
+        ).all())
         if already_refunded:
-            remaining = sale_item.quantity - already_refunded.quantity
-            if already_refunded.quantity >= sale_item.quantity:
+            remaining = sale_item.quantity - already_refunded
+            if remaining <= 0:
                 raise HTTPException(status_code=400, detail="This item has already been fully refunded")
             if quantity > remaining:
                 raise HTTPException(status_code=400, detail=f"Only {remaining} item(s) remain refundable")
@@ -3092,9 +3093,13 @@ def update_product(request: Request, product_id: int, product_update: ProductUpd
         manufacturing_date = update_data.pop("manufacturing_date", None)
         expiry_date = update_data.pop("expiry_date", None)
 
+        previous_stock = product.current_stock
         for field, value in update_data.items():
             setattr(product, field, value)
         product.profit_percentage = _profit_percentage(product.cost_price, product.selling_price)
+        stock_change = product.current_stock - previous_stock
+        if stock_change and product.current_stock < 0:
+            raise HTTPException(status_code=400, detail="Stock cannot be negative")
 
         if (
             product.bargain_enabled
@@ -3148,12 +3153,21 @@ def update_product(request: Request, product_id: int, product_update: ProductUpd
             else:
                 product.state = None
 
+        actor, actor_id = _request_actor(request, session)
+        if stock_change:
+            # The product form is how shops restock, so keep a movement record.
+            session.add(InventoryTransaction(
+                product_id=product.id,
+                quantity_changed=stock_change,
+                type="restock" if stock_change > 0 else "adjustment",
+                user_id=actor_id or 1,
+            ))
+
         product.updated_at = datetime.utcnow()
         session.add(product)
         session.commit()
         session.refresh(product)
 
-        actor, actor_id = _request_actor(request, session)
         log_activity(actor, actor_id, "UPDATE_PRODUCT", f"Updated product '{product.name}'")
         return _product_to_dict(product, session)
 
@@ -3196,15 +3210,19 @@ def adjust_stock(request: Request, product_id: int, adjustment: StockAdjustmentR
         if not product:
             raise HTTPException(status_code=404, detail="Product not found")
 
+        if adjustment.type not in ("restock", "damage", "adjustment"):
+            raise HTTPException(status_code=400, detail="Invalid stock adjustment type")
+        if product.current_stock + adjustment.quantity_change < 0:
+            raise HTTPException(status_code=400, detail=f"Only {product.current_stock} item(s) in stock")
+
         product.current_stock += adjustment.quantity_change
         product.updated_at = datetime.utcnow()
 
-        user = session.exec(select(User)).first()
         transaction = InventoryTransaction(
             product_id=product_id,
             quantity_changed=adjustment.quantity_change,
             type=adjustment.type,
-            user_id=user.id if user else 1,
+            user_id=_request_actor(request, session)[1] or 1,
         )
 
         session.add(product)
