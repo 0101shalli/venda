@@ -85,6 +85,10 @@ const EMPTY_FORM: Product = {
   bulk_price: 0,
 };
 
+/** Markup on cost, matching the server. */
+const profitFrom = (cost: number, selling: number) =>
+  cost > 0 ? parseFloat((((selling - cost) / cost) * 100).toFixed(2)) : 0;
+
 export default function ProductModal({ isOpen, isEditMode, product, onClose, onSave, categories = DEFAULT_CATEGORIES }: ProductModalProps) {
   const { currencySymbol, formatPrice } = useCurrency();
   const { t } = useLanguage();
@@ -100,6 +104,8 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
   const [scannerOpen, setScannerOpen] = useState(false);
   const [scanFlash, setScanFlash] = useState(false);
   const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  // Which field the user set last, so a new cost price updates the other one.
+  const priceDriver = useRef<"selling" | "profit">("selling");
   const barcodePreviewRef = useRef<SVGSVGElement | null>(null);
   const barcodeInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -150,6 +156,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
       setFormData({ ...EMPTY_FORM, barcode: generateBarcode() });
       setBargainStepInput("");
     }
+    priceDriver.current = "selling";
     setErrors({});
     setMinPriceError(null);
     setMinPriceInput(
@@ -241,8 +248,10 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
   const handleCostPriceChange = (value: number) => {
     const newCost = value;
     let newFormData = { ...formData, cost_price: newCost };
-    if (newFormData.profit_percentage > 0) {
+    if (priceDriver.current === "profit") {
       newFormData.selling_price = parseFloat((newCost * (1 + newFormData.profit_percentage / 100)).toFixed(2));
+    } else {
+      newFormData.profit_percentage = profitFrom(newCost, newFormData.selling_price);
     }
     if (newFormData.min_selling_price != null && newFormData.min_selling_price < newCost) {
       newFormData.min_selling_price = newCost;
@@ -256,6 +265,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
 
   const handleProfitPercentageChange = (value: number) => {
     const newProfit = value;
+    priceDriver.current = "profit";
     let newFormData = { ...formData, profit_percentage: newProfit };
     if (newFormData.cost_price > 0) {
       newFormData.selling_price = parseFloat((newFormData.cost_price * (1 + newProfit / 100)).toFixed(2));
@@ -657,9 +667,10 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                   value={formData.profit_percentage}
                   onChange={(e) => handleProfitPercentageChange(parseFloat(e.target.value) || 0)}
                   className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:border-indigo-500 dark:focus:border-sky-400 focus:ring-1 focus:ring-indigo-500 dark:focus:ring-sky-900"
-                  min="0"
                 />
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t("product.markupHint")}</p>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  {t("product.profitperunit")}: {formatPrice(formData.selling_price - formData.cost_price)}
+                </p>
               </div>
 
               <div>
@@ -672,7 +683,13 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                   step="0.01"
                   value={formData.selling_price}
                   onChange={(e) => {
-                    const updated = clampBargainStep({ ...formData, selling_price: parseFloat(e.target.value) || 0 });
+                    const selling = parseFloat(e.target.value) || 0;
+                    priceDriver.current = "selling";
+                    const updated = clampBargainStep({
+                      ...formData,
+                      selling_price: selling,
+                      profit_percentage: profitFrom(formData.cost_price, selling),
+                    });
                     setBargainStepInput(updated.bargain_steps || "");
                     setFormData(updated);
                   }}

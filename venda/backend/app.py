@@ -153,6 +153,11 @@ def _expiry_state(expiry_str: str, today=None) -> tuple:
     return bool(expiry_str and expiry_str < today.isoformat()), False, None
 
 
+def _profit_percentage(cost_price: float, selling_price: float) -> float:
+    """Markup on cost. Always derived from the prices so it can never disagree with them."""
+    return round((selling_price - cost_price) / cost_price * 100, 2) if cost_price > 0 else 0.0
+
+
 def _product_to_dict(p: Product, session=None) -> dict:
     batch_info = {}
     if session is not None and p.batch_id:
@@ -185,7 +190,7 @@ def _product_to_dict(p: Product, session=None) -> dict:
         "category": p.category,
         "cost_price": p.cost_price,
         "selling_price": p.selling_price,
-        "profit_percentage": p.profit_percentage,
+        "profit_percentage": _profit_percentage(p.cost_price, p.selling_price),
         "current_stock": p.current_stock,
         "on_hold": p.on_hold or 0,
         "min_stock_level": p.min_stock_level,
@@ -3003,7 +3008,7 @@ def create_product(request: Request, product: ProductCreate):
             category=product.category,
             cost_price=product.cost_price,
             selling_price=product.selling_price,
-            profit_percentage=product.profit_percentage,
+            profit_percentage=_profit_percentage(product.cost_price, product.selling_price),
             current_stock=product.current_stock,
             min_stock_level=product.min_stock_level,
             reorder_point=product.reorder_point,
@@ -3068,6 +3073,7 @@ def update_product(request: Request, product_id: int, product_update: ProductUpd
 
         for field, value in update_data.items():
             setattr(product, field, value)
+        product.profit_percentage = _profit_percentage(product.cost_price, product.selling_price)
 
         if (
             product.bargain_enabled
