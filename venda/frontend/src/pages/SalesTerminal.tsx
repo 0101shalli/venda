@@ -996,8 +996,9 @@ function BorrowCardModal({
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">{t("sales.latefee")}</label>
           <input
             type="number"
+            min={0}
             value={lateFee}
-            onChange={(e) => setLateFee(parseFloat(e.target.value) || 0)}
+            onChange={(e) => setLateFee(Math.max(0, parseFloat(e.target.value) || 0))}
             className="mt-1 block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none"
           />
         </div>

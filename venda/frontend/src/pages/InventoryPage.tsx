@@ -208,7 +208,10 @@ export default function InventoryPage() {
         body: JSON.stringify(product),
       });
 
-      if (!response.ok) throw new Error(t("inventory.erradd"));
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(typeof data.detail === "string" ? data.detail : t("inventory.erradd"));
+      }
 
       await Promise.all([fetchInventory(), fetchStats()]);
     } catch (err) {
@@ -227,7 +230,10 @@ export default function InventoryPage() {
         body: JSON.stringify(product),
       });
 
-      if (!response.ok) throw new Error(t("inventory.errupdate"));
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(typeof data.detail === "string" ? data.detail : t("inventory.errupdate"));
+      }
 
       await Promise.all([fetchInventory(), fetchStats()]);
     } catch (err) {

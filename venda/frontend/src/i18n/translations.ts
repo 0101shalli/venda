@@ -657,6 +657,25 @@ const translations: Record<Lang, Record<string, string>> = {
     "analytics.ordersplaced": "orders placed",
     "analytics.valuation": "Valuation",
 
+
+    // --- Form checks, ID check, labels ---
+    "validation.email": "Enter a valid email address (example: name@shop.com)",
+    "validation.phone": "Enter a valid phone number (7 to 15 digits)",
+    "validation.website": "Enter a valid web address (example: www.shop.com)",
+    "validation.url": "The base URL must start with https:// or http://",
+    "validation.name": "A name must contain letters only",
+    "validation.social": "Social profiles must be a link or a user name without spaces",
+    "validation.birthdate": "The date of birth must be a real date in the past",
+    "validation.age": "Age must be a whole number between 1 and 120",
+    "validation.notnegative": "This number cannot be negative",
+    "validation.idnumber": "Enter the government ID number (4 to 30 letters and digits)",
+    "validation.username": "The username must be 2 to 30 letters, digits, dots, dashes or underscores",
+    "validation.password": "The password must have at least 6 characters",
+    "validation.expirybefore": "The expiry date cannot be before the manufacturing date",
+    "validation.bulk": "Enter a bulk quantity above 1 and a bulk price",
+    "validation.imagetype": "This file is not a valid picture. Use a JPG or PNG file.",
+    "validation.imagesize": "This picture is too large. The limit is 10 MB.",
+
     // --- User Management ---
     "users.title": "User Management",
     "users.subtitle": "Add, edit, or configure store user profiles and roles.",
@@ -1680,6 +1699,25 @@ const translations: Record<Lang, Record<string, string>> = {
     "analytics.itemssold": "articles vendus",
     "analytics.ordersplaced": "commandes passées",
     "analytics.valuation": "Valorisation",
+
+
+    // --- Form checks, ID check, labels ---
+    "validation.email": "Saisissez une adresse e-mail valide (exemple : nom@boutique.com)",
+    "validation.phone": "Saisissez un numéro de téléphone valide (7 à 15 chiffres)",
+    "validation.website": "Saisissez une adresse web valide (exemple : www.boutique.com)",
+    "validation.url": "L'URL de base doit commencer par https:// ou http://",
+    "validation.name": "Un nom ne doit contenir que des lettres",
+    "validation.social": "Les profils sociaux doivent être un lien ou un nom sans espaces",
+    "validation.birthdate": "La date de naissance doit être une date passée valide",
+    "validation.age": "L'âge doit être un nombre entier entre 1 et 120",
+    "validation.notnegative": "Ce nombre ne peut pas être négatif",
+    "validation.idnumber": "Saisissez le numéro de la pièce d'identité (4 à 30 lettres et chiffres)",
+    "validation.username": "Le nom d'utilisateur doit comporter 2 à 30 lettres, chiffres, points, tirets ou tirets bas",
+    "validation.password": "Le mot de passe doit comporter au moins 6 caractères",
+    "validation.expirybefore": "La date d'expiration ne peut pas précéder la date de fabrication",
+    "validation.bulk": "Saisissez une quantité en gros supérieure à 1 et un prix de gros",
+    "validation.imagetype": "Ce fichier n'est pas une image valide. Utilisez un fichier JPG ou PNG.",
+    "validation.imagesize": "Cette image est trop volumineuse. La limite est de 10 Mo.",
 
     // --- User Management ---
     "users.title": "Gestion des utilisateurs",

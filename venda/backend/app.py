@@ -3,6 +3,7 @@ import io
 import json
 import os
 import random
+import re
 import shutil
 import sys
 import threading
@@ -27,13 +28,14 @@ from sqlmodel import delete, select, text
 try:
     from .database import create_db_and_tables, get_session, engine
     from .models import User, Product, Batch, InventoryTransaction, Sale, SaleItem, SystemSetting, UserSession, ActivityLog, StoreCredit, LendingAccount, BorrowCard, BorrowCardItem, PaymentGateway, PaymentTransaction
-    from . import access, payments
+    from . import access, payments, validation
     from .utils import print_receipt_with_timeout
 except (ImportError, SystemError):
     from database import create_db_and_tables, get_session, engine
     from models import User, Product, Batch, InventoryTransaction, Sale, SaleItem, SystemSetting, UserSession, ActivityLog, StoreCredit, LendingAccount, BorrowCard, BorrowCardItem, PaymentGateway, PaymentTransaction
     import access
     import payments
+    import validation
     from utils import print_receipt_with_timeout
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
@@ -665,6 +667,14 @@ def get_settings(request: Request):
 
 @app.put("/api/settings")
 def update_settings(request: Request, body: dict):
+    for field, check, label in (
+        ("store_email", validation.clean_email, "Store email"),
+        ("store_contact1", validation.clean_phone, "Contact 1"),
+        ("store_contact2", validation.clean_phone, "Contact 2"),
+        ("store_website", validation.clean_website, "Store website"),
+    ):
+        if field in body:
+            body[field] = check(body[field], label)
     with get_session() as session:
         if "currency" in body:
             _set_setting(session, "currency", str(body["currency"]))
@@ -718,7 +728,7 @@ def get_profit_default():
 @app.put("/api/settings/profit-default")
 def update_profit_default(request: Request, body: dict):
     with get_session() as session:
-        _set_setting(session, "default_profit_percentage", str(body.get("value", 0)))
+        _set_setting(session, "default_profit_percentage", str(validation.clean_number(body.get("value"), "Profit percentage")))
         session.commit()
         actor, actor_id = _request_actor(request, session)
         log_activity(actor, actor_id, "UPDATE_SETTINGS", f"Updated default profit percentage to {body.get('value', 0)}%")
@@ -836,6 +846,10 @@ def _apply_gateway_payload(session, row: PaymentGateway, body: dict) -> None:
             raise HTTPException(status_code=400, detail="Environment must be 'sandbox' or 'live'")
         row.environment = env
 
+    if body.get("master_phone_number"):
+        body["master_phone_number"] = validation.clean_phone(body["master_phone_number"], "Receiving phone number")
+    if str(body.get("base_url") or "").strip() and not re.fullmatch(r"https?://[^\s/]+\S*", str(body["base_url"]).strip()):
+        raise HTTPException(status_code=400, detail="Base URL must start with https:// or http://")
     for field in ("api_user", "base_url", "master_phone_number", "bank_name", "bank_account_number"):
         if field in body:
             value = str(body[field]).strip()
@@ -1413,10 +1427,8 @@ def update_profile(request: Request, body: dict = None):
         user = session.get(User, request.state.caller["id"])
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
-        for field in ["full_name", "email", "bio", "profile_image",
-                       "social_twitter", "social_facebook", "social_linkedin", "social_instagram"]:
-            if field in body:
-                setattr(user, field, body[field])
+        for field, value in validation.clean_profile(body).items():
+            setattr(user, field, value)
         session.add(user)
         session.commit()
         actor, actor_id = _request_actor(request, session)
@@ -1472,8 +1484,11 @@ def create_user(request: Request, body: dict):
 
     if not username:
         raise HTTPException(status_code=400, detail="Username is required")
-    if not password:
-        raise HTTPException(status_code=400, detail="Password is required")
+    if not re.fullmatch(r"[\w.-]{2,30}", username):
+        raise HTTPException(status_code=400, detail="Username must be 2 to 30 letters, digits, dots, dashes or underscores")
+    if len(password) < 6:
+        raise HTTPException(status_code=400, detail="Password must be at least 6 characters")
+    profile = validation.clean_profile(body)
     if role not in ("admin", "manager1", "manager2", "cashier"):
         raise HTTPException(status_code=400, detail="Invalid role")
     _check_may_manage(request, new_role=role)
@@ -1498,14 +1513,7 @@ def create_user(request: Request, body: dict):
             password_hash=get_password_hash(password),
             role=role,
             is_first_login=False,
-            full_name=body.get("full_name"),
-            email=body.get("email"),
-            bio=body.get("bio"),
-            profile_image=body.get("profile_image"),
-            social_twitter=body.get("social_twitter"),
-            social_facebook=body.get("social_facebook"),
-            social_linkedin=body.get("social_linkedin"),
-            social_instagram=body.get("social_instagram"),
+            **profile,
         )
         session.add(user)
         session.commit()
@@ -1535,10 +1543,8 @@ def update_user(request: Request, user_id: int, body: dict):
         if user.username == "admin" and body.get("disabled"):
             raise HTTPException(status_code=400, detail="Cannot disable the main administrator account")
 
-        for field in ["full_name", "email", "bio", "profile_image",
-                       "social_twitter", "social_facebook", "social_linkedin", "social_instagram"]:
-            if field in body:
-                setattr(user, field, body[field])
+        for field, value in validation.clean_profile(body).items():
+            setattr(user, field, value)
         if "role" in body:
             new_role = body["role"]
             if new_role not in ("admin", "manager1", "manager2", "cashier"):
@@ -1969,8 +1975,10 @@ def create_refund(request: Request, body: dict):
         sale_item_id = body.get("sale_item_id")
         product_id = body.get("product_id")
         quantity = int(body.get("quantity") or 0)
-        client_name = (body.get("client_name") or "").strip()
-        client_age = (body.get("client_age") or "").strip()
+        client_name = validation.clean_name(body.get("client_name"), "Client name")
+        client_age = validation.clean_text(body.get("client_age"))
+        if client_age:
+            client_age = str(validation.clean_number(client_age, "Age", minimum=1, maximum=120, whole=True))
         client_address = (body.get("client_address") or "").strip()
         credit_code = (body.get("credit_code") or "").strip()
 
@@ -2527,7 +2535,7 @@ def get_product_bargain(product_id: int):
 
 @app.put("/api/products/{product_id}/profit")
 def update_product_profit(request: Request, product_id: int, body: dict):
-    profit_pct = body.get("profit_percentage", 0)
+    profit_pct = validation.clean_number(body.get("profit_percentage"), "Profit percentage")
     with get_session() as session:
         product = session.exec(select(Product).where(Product.id == product_id)).first()
         if not product:
@@ -2550,7 +2558,7 @@ def update_product_profit(request: Request, product_id: int, body: dict):
 
 @app.put("/api/products/bulk-profit")
 def bulk_update_profit(request: Request, body: dict):
-    profit_pct = body.get("profit_percentage", 0)
+    profit_pct = validation.clean_number(body.get("profit_percentage"), "Profit percentage")
     with get_session() as session:
         products = session.exec(select(Product)).all()
         count = 0
@@ -2808,8 +2816,42 @@ def inventory_stats():
         }
 
 
+def _clean_product(data: dict) -> dict:
+    """Check the fields present in a product form and return them tidied."""
+    cleaned = dict(data)
+    if "name" in data:
+        cleaned["name"] = validation.clean_text(data["name"])
+        if not cleaned["name"]:
+            raise HTTPException(status_code=400, detail="Product name is required")
+    for field, label, whole, maximum in (
+        ("cost_price", "Cost price", False, None),
+        ("selling_price", "Selling price", False, None),
+        ("current_stock", "Current stock", True, None),
+        ("min_stock_level", "Minimum stock level", True, None),
+        ("reorder_point", "Reorder point", True, None),
+        ("credit_discount_percentage", "Credit discount", False, 100),
+        ("credit_duration_days", "Credit duration", True, None),
+        ("bulk_quantity", "Bulk quantity", True, None),
+        ("bulk_price", "Bulk price", False, None),
+    ):
+        if data.get(field) is not None:
+            cleaned[field] = validation.clean_number(data[field], label, maximum=maximum, whole=whole)
+    if data.get("min_selling_price") is not None:
+        cleaned["min_selling_price"] = validation.clean_number(data["min_selling_price"], "Minimum selling price")
+    if data.get("supplier_email") is not None:
+        cleaned["supplier_email"] = validation.clean_email(data["supplier_email"], "Supplier email")
+    if data.get("supplier_phone") is not None:
+        cleaned["supplier_phone"] = validation.clean_phone(data["supplier_phone"], "Supplier phone")
+    made = validation.clean_date(data.get("manufacturing_date"), "Manufacturing date")
+    expires = validation.clean_date(data.get("expiry_date"), "Expiry date")
+    if made and expires and expires < made:
+        raise HTTPException(status_code=400, detail="Expiry date cannot be before the manufacturing date")
+    return cleaned
+
+
 @app.post("/api/inventory")
 def create_product(request: Request, product: ProductCreate):
+    product = ProductCreate(**_clean_product(product.dict()))
     with get_session() as session:
         barcode = product.barcode.strip() if product.barcode else ""
         if not barcode:
@@ -2888,15 +2930,16 @@ def update_product(request: Request, product_id: int, product_update: ProductUpd
         if not product:
             raise HTTPException(status_code=404, detail="Product not found")
 
-        update_data = product_update.dict(exclude_unset=True)
+        update_data = _clean_product(
+            {k: v for k, v in product_update.dict(exclude_unset=True).items() if v is not None or k == "min_selling_price"}
+        )
 
         batch_number = update_data.pop("batch_number", None)
         manufacturing_date = update_data.pop("manufacturing_date", None)
         expiry_date = update_data.pop("expiry_date", None)
 
         for field, value in update_data.items():
-            if value is not None:
-                setattr(product, field, value)
+            setattr(product, field, value)
 
         if (
             product.bargain_enabled
@@ -3734,6 +3777,12 @@ def create_borrow_card(request: Request, data: dict):
     items_data = data.get("items", [])
     if not account_id or not items_data:
         raise HTTPException(status_code=400, detail="Account and items are required.")
+    for item in items_data:
+        item["quantity"] = validation.clean_number(item.get("quantity", 1), "Quantity", minimum=1, whole=True)
+        item["unit_price"] = validation.clean_number(item.get("unit_price"), "Unit price")
+    downpayment_pct = validation.clean_number(data.get("downpayment_percentage"), "Down payment", maximum=100)
+    duration_value = validation.clean_number(data.get("duration_value", 1), "Duration", minimum=1, maximum=3650, whole=True)
+    installment_value = validation.clean_number(data.get("installment_value"), "Installment interval", maximum=3650, whole=True)
 
     with get_session() as session:
         acc = session.get(LendingAccount, account_id)
@@ -3754,18 +3803,15 @@ def create_borrow_card(request: Request, data: dict):
                 detail=f"Borrow total ({total}) plus outstanding balance ({outstanding}) exceeds the borrower's max lending amount ({acc.max_lending_amount}).",
             )
 
-        downpayment_pct = float(data.get("downpayment_percentage", 0))
         downpayment_amount = round(total * downpayment_pct / 100, 2)
 
         now = datetime.utcnow()
         duration_type = data.get("duration_type", "month")
-        duration_value = int(data.get("duration_value", 1))
         duration_days = _borrow_interval_days(duration_type, duration_value) or 30
         end_date = now + timedelta(days=duration_days)
 
         borrow_type = data.get("borrow_type", "sales_credit")
         installment_interval = data.get("installment_interval", "none")
-        installment_value = int(data.get("installment_value", 0))
 
         balance = round(total - downpayment_amount, 2)
         total_installments = 0
@@ -3786,7 +3832,7 @@ def create_borrow_card(request: Request, data: dict):
             downpayment_percentage=downpayment_pct,
             downpayment_amount=downpayment_amount,
             amount_paid=downpayment_amount,
-            late_fee=float(data.get("late_fee", 0)),
+            late_fee=validation.clean_number(data.get("late_fee"), "Late fee"),
             duration_type=duration_type,
             duration_value=duration_value,
             installment_interval=installment_interval,
@@ -3952,7 +3998,7 @@ def update_card_status(card_id: int, data: dict):
 
 @app.put("/api/lending/cards/{card_id}/payment")
 def record_payment(card_id: int, data: dict):
-    amount = float(data.get("amount", 0))
+    amount = validation.clean_number(data.get("amount"), "Payment amount")
     if amount <= 0:
         raise HTTPException(status_code=400, detail="Payment amount must be positive.")
     with get_session() as session:

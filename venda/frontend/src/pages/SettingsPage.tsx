@@ -4,6 +4,7 @@ import { useCurrency } from "../context/CurrencyContext";
 import { useLanguage } from "../context/LanguageContext";
 import { downloadFile, getAuth } from "../services/auth";
 import MobilePaymentSettings from "../components/MobilePaymentSettings";
+import { firstError, isEmail, isPersonName, isPhone, isSocial, isWebsite, readImage } from "../utils/validation";
 
 function DatabaseTile({
   icon,
@@ -455,6 +456,10 @@ export default function SettingsPage() {
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setSaveMessage({ type: "error", text: t("validation.imagetype") });
+      return;
+    }
     const reader = new FileReader();
     reader.onloadend = () => {
       const img = new Image();
@@ -486,6 +491,15 @@ export default function SettingsPage() {
 
   const handleSave = async () => {
     if (!auth?.username) return;
+    const problem = firstError([
+      [isPersonName(profile.full_name), "validation.name"],
+      [isEmail(profile.email), "validation.email"],
+      [[profile.social_twitter, profile.social_facebook, profile.social_linkedin, profile.social_instagram].every(isSocial), "validation.social"],
+    ]);
+    if (problem) {
+      setSaveMessage({ type: "error", text: t(problem) });
+      return;
+    }
     setSaving(true);
     setSaveMessage(null);
     try {
@@ -870,7 +884,7 @@ export default function SettingsPage() {
                   <div>
                     <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t("settings.contact1")}</label>
                     <input
-                      type="text"
+                      type="tel"
                       value={storeContact1}
                       onChange={(e) => setStoreContact1(e.target.value)}
                       placeholder={t("settings.phone1")}
@@ -880,7 +894,7 @@ export default function SettingsPage() {
                   <div>
                     <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t("settings.contact2")}</label>
                     <input
-                      type="text"
+                      type="tel"
                       value={storeContact2}
                       onChange={(e) => setStoreContact2(e.target.value)}
                       placeholder={t("settings.phone2")}
@@ -890,7 +904,7 @@ export default function SettingsPage() {
                   <div>
                     <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t("settings.email")}</label>
                     <input
-                      type="text"
+                      type="email"
                       value={storeEmail}
                       onChange={(e) => setStoreEmail(e.target.value)}
                       placeholder="contact@shop.com"
@@ -957,11 +971,9 @@ export default function SettingsPage() {
                     onChange={(e) => {
                       const file = e.target.files?.[0];
                       if (!file) return;
-                      const reader = new FileReader();
-                      reader.onloadend = () => {
-                        setStoreLogo(reader.result as string);
-                      };
-                      reader.readAsDataURL(file);
+                      readImage(file)
+                        .then(setStoreLogo)
+                        .catch((err) => setSaveMessage({ type: "error", text: t(err.message) }));
                     }}
                   />
                 </label>
@@ -976,6 +988,15 @@ export default function SettingsPage() {
               </div>
               <button
                 onClick={async () => {
+                  const problem = firstError([
+                    [isPhone(storeContact1) && isPhone(storeContact2), "validation.phone"],
+                    [isEmail(storeEmail), "validation.email"],
+                    [isWebsite(storeWebsite), "validation.website"],
+                  ]);
+                  if (problem) {
+                    setSaveMessage({ type: "error", text: t(problem) });
+                    return;
+                  }
                   setStoreConfigSaving(true);
                   try {
                     const res = await fetch("/api/settings", {
@@ -983,7 +1004,10 @@ export default function SettingsPage() {
                       headers: { "Content-Type": "application/json" },
                       body: JSON.stringify({ store_name: storeName, store_logo: storeLogo, store_contact1: storeContact1, store_contact2: storeContact2, store_email: storeEmail, store_website: storeWebsite, store_location: storeLocation }),
                     });
-                    if (!res.ok) throw new Error(t("settings.failedstore"));
+                    if (!res.ok) {
+                      const data = await res.json().catch(() => ({}));
+                      throw new Error(typeof data.detail === "string" ? data.detail : t("settings.failedstore"));
+                    }
                     setSaveMessage({ type: "success", text: t("settings.saved") });
                     setTimeout(() => setSaveMessage(null), 3000);
                   } catch (err: any) {

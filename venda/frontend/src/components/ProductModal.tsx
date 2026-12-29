@@ -6,6 +6,7 @@ import { useCurrency } from "../context/CurrencyContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useKeyboardScanner } from "../hooks/useKeyboardScanner";
 import { generateBarcode, barcodeFormat } from "../utils/barcode";
+import { isEmail, isPhone } from "../utils/validation";
 
 export type Product = {
   id?: number;
@@ -177,6 +178,9 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
     if (!formData.name.trim()) newErrors.name = t("product.errNameRequired");
     if (formData.cost_price < 0) newErrors.cost_price = t("product.errCostPositive");
     if (formData.selling_price < 0) newErrors.selling_price = t("product.errSellingPositive");
+    for (const field of ["current_stock", "min_stock_level", "reorder_point"] as const) {
+      if (formData[field] < 0) newErrors[field] = t("validation.notnegative");
+    }
     if (formData.selling_price <= formData.cost_price) {
       newErrors.selling_price = t("product.errSellingGreater");
     }
@@ -193,6 +197,17 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
         newErrors.bargain_steps = t("product.errBargainStepMax");
       }
     }
+    if (!isEmail(formData.supplier_email)) newErrors.supplier_email = t("validation.email");
+    if (!isPhone(formData.supplier_phone)) newErrors.supplier_phone = t("validation.phone");
+    if (
+      formData.is_batch_tracked && formData.manufacturing_date && formData.expiry_date &&
+      formData.expiry_date < formData.manufacturing_date
+    ) {
+      newErrors.expiry_date = t("validation.expirybefore");
+    }
+    if (formData.bulk_enabled && !((formData.bulk_quantity ?? 0) > 1 && (formData.bulk_price ?? 0) > 0)) {
+      newErrors.bulk_price = t("validation.bulk");
+    }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -206,6 +221,8 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
     try {
       await onSave(formData);
       onClose();
+    } catch {
+      // onSave has already shown the reason; keep the form open to correct it.
     } finally {
       setIsSaving(false);
     }
@@ -331,7 +348,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
         </div>
 
         {/* Content */}
-        <form onSubmit={handleSubmit} className="space-y-6 px-6 py-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-6 px-6 py-4">
           {/* Primary Details */}
           <div>
             <h3 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">{t("product.primaryDetails")}</h3>
@@ -469,6 +486,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                   className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:border-indigo-500 dark:focus:border-sky-400 focus:ring-1 focus:ring-indigo-500 dark:focus:ring-sky-900"
                   min="0"
                 />
+                {errors.current_stock && <p className="mt-1 text-xs text-red-500 dark:text-red-400">{errors.current_stock}</p>}
               </div>
 
               <div>
@@ -483,6 +501,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                   className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:border-indigo-500 dark:focus:border-sky-400 focus:ring-1 focus:ring-indigo-500 dark:focus:ring-sky-900"
                   min="0"
                 />
+                {errors.min_stock_level && <p className="mt-1 text-xs text-red-500 dark:text-red-400">{errors.min_stock_level}</p>}
               </div>
 
               <div>
@@ -497,6 +516,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                   className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:border-indigo-500 dark:focus:border-sky-400 focus:ring-1 focus:ring-indigo-500 dark:focus:ring-sky-900"
                   min="0"
                 />
+                {errors.reorder_point && <p className="mt-1 text-xs text-red-500 dark:text-red-400">{errors.reorder_point}</p>}
               </div>
             </div>
           </div>
@@ -582,6 +602,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                       onChange={(e) => setFormData({ ...formData, expiry_date: e.target.value })}
                       className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-indigo-500 dark:focus:border-sky-400 focus:ring-1 focus:ring-indigo-500 dark:focus:ring-sky-900"
                     />
+                {errors.expiry_date && <p className="mt-1 text-xs text-red-500 dark:text-red-400">{errors.expiry_date}</p>}
                   </div>
 
                   <div className="col-span-2 flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3">
@@ -934,6 +955,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                       }
                       className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-indigo-500 dark:focus:border-sky-400 focus:ring-1 focus:ring-indigo-500 dark:focus:ring-sky-900"
                     />
+                {errors.bulk_price && <p className="mt-1 text-xs text-red-500 dark:text-red-400">{errors.bulk_price}</p>}
                     <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                       {t("product.bulkPriceHint")}
                     </p>
@@ -973,6 +995,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                   className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:border-indigo-500 dark:focus:border-sky-400 focus:ring-1 focus:ring-indigo-500 dark:focus:ring-sky-900"
                   placeholder="supplier@example.com"
                 />
+                {errors.supplier_email && <p className="mt-1 text-xs text-red-500 dark:text-red-400">{errors.supplier_email}</p>}
               </div>
 
               <div>
@@ -987,6 +1010,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                   className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:border-indigo-500 dark:focus:border-sky-400 focus:ring-1 focus:ring-indigo-500 dark:focus:ring-sky-900"
                   placeholder="+1 234 567 890"
                 />
+                {errors.supplier_phone && <p className="mt-1 text-xs text-red-500 dark:text-red-400">{errors.supplier_phone}</p>}
               </div>
 
               <div>

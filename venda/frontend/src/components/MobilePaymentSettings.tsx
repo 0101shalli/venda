@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../context/LanguageContext";
+import { isPhone } from "../utils/validation";
 
 interface Gateway {
   id: string;
@@ -164,6 +165,11 @@ export default function MobilePaymentSettings() {
   };
 
   const save = async () => {
+    const baseUrl = form.base_url.trim();
+    if (!isPhone(form.master_phone_number) || (baseUrl && !/^https?:\/\/[^\s/]+\S*$/.test(baseUrl))) {
+      setNotice({ type: "error", text: t(isPhone(form.master_phone_number) ? "validation.url" : "validation.phone") });
+      return;
+    }
     setSaving(true);
     setNotice(null);
     const body: Record<string, unknown> = {
