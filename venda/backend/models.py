@@ -123,6 +123,8 @@ class UserSession(SQLModel, table=True):
     login_time: datetime = Field(default_factory=datetime.utcnow)
     logout_time: Optional[datetime] = None
     duration_seconds: Optional[float] = None
+    # SHA-256 of the sign-in token; NULL once access has been withdrawn.
+    token_hash: Optional[str] = Field(default=None)
 
 
 class ActivityLog(SQLModel, table=True):

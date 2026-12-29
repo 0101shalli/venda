@@ -16,7 +16,7 @@ except Exception:
     webview = None
 
 import uvicorn
-from fastapi import FastAPI, HTTPException, Response, Query, UploadFile, File, Request
+from fastapi import Depends, FastAPI, HTTPException, Response, Query, UploadFile, File, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -27,17 +27,19 @@ from sqlmodel import delete, select, text
 try:
     from .database import create_db_and_tables, get_session, engine
     from .models import User, Product, Batch, InventoryTransaction, Sale, SaleItem, SystemSetting, UserSession, ActivityLog, StoreCredit, LendingAccount, BorrowCard, BorrowCardItem, PaymentGateway, PaymentTransaction
-    from . import payments
+    from . import access, payments
     from .utils import print_receipt_with_timeout
 except (ImportError, SystemError):
     from database import create_db_and_tables, get_session, engine
     from models import User, Product, Batch, InventoryTransaction, Sale, SaleItem, SystemSetting, UserSession, ActivityLog, StoreCredit, LendingAccount, BorrowCard, BorrowCardItem, PaymentGateway, PaymentTransaction
+    import access
     import payments
     from utils import print_receipt_with_timeout
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
-app = FastAPI(title="General Store Inventory API")
+# access.authorize runs before every /api route (see the role lists in access.py).
+app = FastAPI(title="General Store Inventory API", dependencies=[Depends(access.authorize)])
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://127.0.0.1:3000", "http://localhost:3000", "http://127.0.0.1:8000"],
@@ -73,6 +75,7 @@ class LoginResponse(BaseModel):
     role: str
     is_first_login: bool
     session_id: int | None = None
+    token: str | None = None
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
@@ -102,8 +105,11 @@ def _logs_enabled(session) -> bool:
 
 
 def _request_actor(request: Request, session, fallback: str = "") -> tuple[str, int | None]:
-    """Return (username, user_id) for the acting user from the X-Username header."""
-    username = (request.headers.get("X-Username") or "").strip() or fallback
+    """Return (username, user_id) of the signed-in user, or of `fallback` when nobody is."""
+    caller = getattr(request.state, "caller", None)
+    if caller:
+        return caller["username"], caller["id"]
+    username = fallback
     if not username:
         return "", None
     user = session.exec(select(User).where(User.username == username)).first()
@@ -249,6 +255,13 @@ def startup_event() -> None:
         user_cols = {row["name"] for row in conn.execute(text("PRAGMA table_info(user)")).mappings()}
         if "disabled" not in user_cols:
             conn.execute(text("ALTER TABLE user ADD COLUMN disabled INTEGER DEFAULT 0"))
+            conn.commit()
+
+    # Schema migration: add the sign-in token to usersession table
+    with engine.connect() as conn:
+        us_cols = {row["name"] for row in conn.execute(text("PRAGMA table_info(usersession)")).mappings()}
+        if "token_hash" not in us_cols:
+            conn.execute(text("ALTER TABLE usersession ADD COLUMN token_hash TEXT"))
             conn.commit()
 
     # Schema migration: add bulk pricing columns to saleitem table
@@ -441,16 +454,15 @@ def login(request: Request, request_body: LoginRequest, response: Response):
         if user.is_first_login:
             log_activity(user.username, user.id, "LOGIN", "Login (first login)")
             response.status_code = 403
-            return {"username": user.username, "role": user.role, "is_first_login": True}
+            # This token only opens the change-password route (see access.py).
+            token, session_id = access.start_session(session, user)
+            return {"username": user.username, "role": user.role, "is_first_login": True,
+                    "session_id": session_id, "token": token}
 
-        # Create user session for time tracking
-        user_session = UserSession(user_id=user.id, username=user.username)
-        session.add(user_session)
-        session.commit()
-        session.refresh(user_session)
-
+        token, session_id = access.start_session(session, user)
         log_activity(user.username, user.id, "LOGIN", "User logged in")
-        return {"username": user.username, "role": user.role, "is_first_login": False, "session_id": user_session.id}
+        return {"username": user.username, "role": user.role, "is_first_login": False,
+                "session_id": session_id, "token": token}
 
 
 @app.get("/api/analytics")
@@ -533,23 +545,18 @@ class ChangePasswordRequest(BaseModel):
 
 
 @app.post("/api/logout")
-def logout(request: Request, body: dict):
-    session_id = body.get("session_id")
-    username = (request.headers.get("X-Username") or "").strip()
-    if session_id:
-        with get_session() as db_session:
-            user_session = db_session.get(UserSession, session_id)
-            if user_session and not user_session.logout_time:
-                user_session.logout_time = datetime.utcnow()
-                if user_session.login_time:
-                    delta = (user_session.logout_time - user_session.login_time).total_seconds()
-                    user_session.duration_seconds = round(delta, 2)
-                db_session.add(user_session)
-                db_session.commit()
-                if not username:
-                    username = user_session.username
-    if username:
-        log_activity(username, None, "LOGOUT", "User logged out")
+def logout(request: Request):
+    caller = request.state.caller
+    with get_session() as db_session:
+        user_session = db_session.get(UserSession, caller["session_id"])
+        user_session.logout_time = datetime.utcnow()
+        user_session.token_hash = None
+        if user_session.login_time:
+            delta = (user_session.logout_time - user_session.login_time).total_seconds()
+            user_session.duration_seconds = round(delta, 2)
+        db_session.add(user_session)
+        db_session.commit()
+    log_activity(caller["username"], caller["id"], "LOGOUT", "User logged out")
     return {"message": "Logged out"}
 
 
@@ -595,17 +602,15 @@ def change_password(request: Request, request_body: ChangePasswordRequest):
         raise HTTPException(status_code=400, detail="Password must be at least 6 characters")
 
     with get_session() as session:
-        admin = session.exec(select(User).where(User.username == "admin")).first()
-        if admin:
-            admin.password_hash = get_password_hash(request_body.password)
-            admin.is_first_login = False
-            session.add(admin)
-            session.commit()
-            username, user_id = _request_actor(request, session, "admin")
-            log_activity(username, user_id, "CHANGE_PASSWORD", "Password changed")
-            return {"message": "Password updated successfully"}
-
-    raise HTTPException(status_code=500, detail="Unable to update password")
+        caller = request.state.caller
+        user = session.get(User, caller["id"])
+        user.password_hash = get_password_hash(request_body.password)
+        user.is_first_login = False
+        session.add(user)
+        access.end_sessions(session, user.id, keep=caller["session_id"])
+        session.commit()
+        log_activity(user.username, user.id, "CHANGE_PASSWORD", "Password changed")
+        return {"message": "Password updated successfully"}
 
 
 # ---------------------------------------------------------------------------
@@ -613,8 +618,11 @@ def change_password(request: Request, request_body: ChangePasswordRequest):
 # ---------------------------------------------------------------------------
 
 @app.get("/api/settings")
-def get_settings():
+def get_settings(request: Request):
     with get_session() as session:
+        if not request.state.caller:
+            # The sign-in page only needs the shop's name and logo.
+            return {key: _get_setting(session, key) or "" for key in ("store_name", "store_logo")}
         currency = _get_setting(session, "currency") or "XAF"
         receipt_printing = _get_setting(session, "receipt_printing") or "false"
         card_button_disabled = _get_setting(session, "card_button_disabled") or "false"
@@ -1074,9 +1082,9 @@ def initiate_momo_payment(request: Request, body: dict):
         raise HTTPException(status_code=400, detail="No items in the sale")
     msisdn = _normalize_phone_or_400(str(body.get("phone_number", "")).strip())
     operator = _normalize_operator(body.get("operator")) or payments.detect_carrier(msisdn)
-    cashier_username = str(body.get("cashier_username", "") or "")
 
     with get_session() as session:
+        cashier_username = _request_actor(request, session)[0]
         gateway = _pick_active_gateway(session)
         payment = PaymentTransaction(
             gateway_id=gateway.id,
@@ -1127,9 +1135,9 @@ def create_momo_qr_payment(request: Request, body: dict):
     items = body.get("items", [])
     if not items:
         raise HTTPException(status_code=400, detail="No items in the sale")
-    cashier_username = str(body.get("cashier_username", "") or "")
 
     with get_session() as session:
+        cashier_username = _request_actor(request, session)[0]
         gateway = _pick_active_gateway(session)
         cfg = payments.GatewayConfig.from_row(gateway)
         adapter = payments.adapter_for(cfg.name)
@@ -1221,7 +1229,7 @@ def confirm_momo_payment(request: Request, body: dict):
         if not gateway or gateway.gateway_name != "bank_transfer":
             raise HTTPException(status_code=400, detail="This payment cannot be confirmed manually")
 
-    result = _finalize_momo_sale(request, payment_id, str(body.get("cashier_username", "") or ""))
+    result = _finalize_momo_sale(request, payment_id, request.state.caller["username"])
     return {"status": "successful", "payment_id": payment_id, "sale": result}
 
 
@@ -1377,9 +1385,9 @@ def payment_webhook(gateway_name: str, request: Request, body: dict):
 # ---------------------------------------------------------------------------
 
 @app.get("/api/profile")
-def get_profile(username: str = Query(...)):
+def get_profile(request: Request):
     with get_session() as session:
-        user = session.exec(select(User).where(User.username == username)).first()
+        user = session.get(User, request.state.caller["id"])
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
         return {
@@ -1398,11 +1406,11 @@ def get_profile(username: str = Query(...)):
 
 
 @app.put("/api/profile")
-def update_profile(request: Request, username: str = Query(...), body: dict = None):
+def update_profile(request: Request, body: dict = None):
     if body is None:
         body = {}
     with get_session() as session:
-        user = session.exec(select(User).where(User.username == username)).first()
+        user = session.get(User, request.state.caller["id"])
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
         for field in ["full_name", "email", "bio", "profile_image",
@@ -1450,6 +1458,12 @@ def get_users():
         ]
 
 
+def _check_may_manage(request: Request, user: User | None = None, new_role: str | None = None) -> None:
+    """Managers cannot touch administrator accounts or create new ones."""
+    if request.state.caller["role"] != "admin" and "admin" in (user.role if user else None, new_role):
+        raise HTTPException(status_code=403, detail="Only an administrator can manage administrator accounts")
+
+
 @app.post("/api/users")
 def create_user(request: Request, body: dict):
     username = body.get("username", "").strip()
@@ -1462,6 +1476,7 @@ def create_user(request: Request, body: dict):
         raise HTTPException(status_code=400, detail="Password is required")
     if role not in ("admin", "manager1", "manager2", "cashier"):
         raise HTTPException(status_code=400, detail="Invalid role")
+    _check_may_manage(request, new_role=role)
 
     with get_session() as session:
         existing = session.exec(select(User).where(User.username == username)).first()
@@ -1510,6 +1525,12 @@ def update_user(request: Request, user_id: int, body: dict):
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
 
+        _check_may_manage(request, user, body.get("role"))
+        if user.id == request.state.caller["id"] and body.get("role", user.role) != user.role:
+            raise HTTPException(status_code=400, detail="You cannot change your own role")
+        if body.get("password") and len(str(body["password"])) < 6:
+            raise HTTPException(status_code=400, detail="Password must be at least 6 characters")
+
         # Prevent disabling the admin user
         if user.username == "admin" and body.get("disabled"):
             raise HTTPException(status_code=400, detail="Cannot disable the main administrator account")
@@ -1535,7 +1556,8 @@ def update_user(request: Request, user_id: int, body: dict):
         if "disabled" in body:
             user.disabled = bool(body["disabled"])
         if body.get("password"):
-            user.password_hash = get_password_hash(body["password"])
+            user.password_hash = get_password_hash(str(body["password"]))
+            access.end_sessions(session, user.id, keep=request.state.caller["session_id"])
 
         session.add(user)
         session.commit()
@@ -1555,6 +1577,16 @@ def delete_user(request: Request, user_id: int):
         user = session.exec(select(User).where(User.id == user_id)).first()
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
+        _check_may_manage(request, user)
+        if user.username == "admin" or user.id == request.state.caller["id"]:
+            raise HTTPException(status_code=400, detail="This account cannot be deleted")
+        # Sales and stock movements must keep pointing to the person who made them.
+        for model, column in ((Sale, Sale.cashier_id), (InventoryTransaction, InventoryTransaction.user_id)):
+            if session.exec(select(model.id).where(column == user.id)).first():
+                raise HTTPException(status_code=400, detail="This user has recorded sales or stock changes. Disable the account instead")
+        # SQLite reuses freed ids, so nothing may be left pointing to this one.
+        session.exec(delete(UserSession).where(UserSession.user_id == user.id))
+        session.execute(text("UPDATE activitylog SET user_id = NULL WHERE user_id = :id"), {"id": user.id})
         session.delete(user)
         session.commit()
         actor, actor_id = _request_actor(request, session)
@@ -1572,9 +1604,11 @@ def reset_user_password(request: Request, user_id: int, body: dict):
         user = session.exec(select(User).where(User.id == user_id)).first()
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
+        _check_may_manage(request, user)
         user.password_hash = get_password_hash(password)
         user.is_first_login = False
         session.add(user)
+        access.end_sessions(session, user.id, keep=request.state.caller["session_id"])
         session.commit()
         actor, actor_id = _request_actor(request, session)
         log_activity(actor, actor_id, "RESET_PASSWORD", f"Reset password for '{user.username}'")
@@ -1869,7 +1903,7 @@ def create_sale(request: Request, body: dict):
     return _record_sale(
         request,
         body.get("payment_method", "Cash"),
-        body.get("cashier_username", ""),
+        request.state.caller["username"],
         body.get("items", []),
     )
 

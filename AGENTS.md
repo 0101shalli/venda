@@ -44,7 +44,10 @@ Schema changes are done manually via `PRAGMA table_info` + `ALTER TABLE ADD COLU
 
 ## Auth
 
-No JWT or server sessions. Login returns `{username, role, is_first_login}` which is stored in `localStorage` under key `store_im_auth`. The frontend reads this to gate routes and show a forced password-change modal on first login.
+Token auth in `venda/backend/access.py`. `POST /api/login` returns `{username, role, is_first_login, session_id, token}`; the token lasts 12 hours and only its SHA-256 hash is stored (`usersession.token_hash`). `access.authorize` runs before every `/api` route: **add each new route to a role group in `access.py`**, otherwise it answers 403.
+
+- The caller is `request.state.caller` (see `_request_actor()`). Never trust a username sent by the browser.
+- The frontend keeps the login in `localStorage` (`store_im_auth`); `main.tsx` wraps `window.fetch` to send the token and returns to the sign-in page on a 401. Use `downloadFile()` from `services/auth.ts` for downloads: links and `window.open` cannot send the token.
 
 Default admin account: username `admin`, password `admin123` (created on first startup in `app.py:startup_event`).
 

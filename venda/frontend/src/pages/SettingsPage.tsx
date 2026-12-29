@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTheme } from "../context/ThemeContext";
 import { useCurrency } from "../context/CurrencyContext";
 import { useLanguage } from "../context/LanguageContext";
-import { getAuth } from "../services/auth";
+import { downloadFile, getAuth } from "../services/auth";
 import MobilePaymentSettings from "../components/MobilePaymentSettings";
 
 function DatabaseTile({
@@ -407,6 +407,9 @@ export default function SettingsPage() {
       setBulkProfitSaving(false);
     }
   };
+
+  const handleDownload = (path: string, filename: string) =>
+    downloadFile(`/api/admin/${path}`, filename).catch((err) => alert(err.message));
 
   const handleReset = async (kind: "db" | "products" | "sales") => {
     const confirmMessages: Record<string, string> = {
@@ -1031,7 +1034,7 @@ export default function SettingsPage() {
               subtitle={t("settings.exportdb.sub")}
             >
               <TileButton
-                onClick={() => window.open("/api/admin/export-db", "_blank")}
+                onClick={() => handleDownload("export-db", "store_data_backup.db")}
                 className="bg-emerald-600 hover:bg-emerald-700"
               >
                 {t("common.export")}
@@ -1092,7 +1095,7 @@ export default function SettingsPage() {
               subtitle={t("settings.backupdb.sub")}
             >
               <TileButton
-                onClick={() => window.open("/api/admin/backup-db", "_blank")}
+                onClick={() => handleDownload("backup-db", `store_data_${new Date().toISOString().slice(0, 10)}.db`)}
                 className="bg-blue-600 hover:bg-blue-700"
               >
                 {t("settings.backupbtn")}
@@ -1111,7 +1114,7 @@ export default function SettingsPage() {
               subtitle={t("settings.exportproducts.sub")}
             >
               <TileButton
-                onClick={() => window.open("/api/admin/export-products", "_blank")}
+                onClick={() => handleDownload("export-products", "products_export.json")}
                 className="bg-teal-600 hover:bg-teal-700"
               >
                 {t("settings.exportproducts.btn")}
@@ -1156,7 +1159,7 @@ export default function SettingsPage() {
               subtitle={t("settings.exportsales.sub")}
             >
               <TileButton
-                onClick={() => window.open("/api/admin/export-sales", "_blank")}
+                onClick={() => handleDownload("export-sales", "sales_export.json")}
                 className="bg-violet-600 hover:bg-violet-700"
               >
                 {t("settings.exportsales.btn")}

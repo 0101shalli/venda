@@ -16,10 +16,15 @@ export default function ChangePasswordModal({ onComplete }: { onComplete: () => 
     }
 
     try {
-      await fetchWithAuthInterceptors("/api/change-password", {
+      const response = await fetchWithAuthInterceptors("/api/change-password", {
         method: "POST",
         body: JSON.stringify({ password }),
       });
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        setError(typeof body?.detail === "string" ? body.detail : t("changepw.error"));
+        return;
+      }
       // Clear the first-login flag in localStorage so the modal never re-appears
       const current = getAuth();
       if (current) {
