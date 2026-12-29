@@ -1,10 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import JsBarcode from "jsbarcode";
 import { Product } from "./ProductModal";
 import { useCurrency } from "../context/CurrencyContext";
 import { useLanguage } from "../context/LanguageContext";
 import { barcodeFormat } from "../utils/barcode";
-import { fetchStoreBranding, printBrandingHeaderHtml, printBrandingFooterHtml } from "./creditsShared";
+import { printLabels } from "../utils/receipt";
 
 type BarcodeModalProps = {
   isOpen: boolean;
@@ -13,9 +13,17 @@ type BarcodeModalProps = {
 };
 
 export default function BarcodeModal({ isOpen, product, onClose }: BarcodeModalProps) {
-  const { formatPrice, currencySymbol } = useCurrency();
+  const { formatPrice } = useCurrency();
   const { t } = useLanguage();
   const barcodeRef = useRef<SVGSVGElement | null>(null);
+  const [copies, setCopies] = useState(1);
+  const [printing, setPrinting] = useState(false);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    setCopies(1);
+    setNotice(null);
+  }, [isOpen, product]);
 
   useEffect(() => {
     if (isOpen && product && barcodeRef.current) {
@@ -37,80 +45,17 @@ export default function BarcodeModal({ isOpen, product, onClose }: BarcodeModalP
   if (!isOpen || !product) return null;
 
   const handlePrint = async () => {
-    const branding = await fetchStoreBranding();
-    const logoHtml = printBrandingHeaderHtml(branding.storeLogo);
-    const footerHtml = printBrandingFooterHtml(branding);
-    const printWindow = window.open("", "", "height=450,width=600");
-    if (!printWindow) return;
-
-    // Generate crisp vector barcode SVG for printing
-    const svgEl = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    if (product.id == null) return;
+    setPrinting(true);
+    setNotice(null);
     try {
-      JsBarcode(svgEl, product.barcode, {
-        format: barcodeFormat(product.barcode),
-        width: 2.5,
-        height: 80,
-        displayValue: true,
-        fontSize: 16
-      });
-    } catch (err) {
-      console.error("JsBarcode print error:", err);
+      await printLabels([{ product_id: product.id, copies }]);
+      setNotice({ ok: true, text: `${copies} ${t("printlabels.printed")}` });
+    } catch (err: any) {
+      setNotice({ ok: false, text: `${t("printlabels.notprinted")}: ${err.message}` });
+    } finally {
+      setPrinting(false);
     }
-    const barcodeSVGString = svgEl.outerHTML;
-
-    const barcodeHTML = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <title>${t("barcode.title")} - ${product.name}</title>
-        <style>
-          body { font-family: Arial, sans-serif; margin: 20px; display: flex; justify-content: center; }
-          .barcode-container { 
-            border: 2px solid #000; 
-            padding: 20px; 
-            width: 4in;
-            text-align: center;
-            border-radius: 10px;
-          }
-          .barcode-image { 
-            margin: 15px 0;
-            display: flex;
-            justify-content: center;
-          }
-          .product-info { font-size: 14px; text-transform: uppercase; color: #666; }
-          .product-name { font-weight: bold; font-size: 18px; margin-top: 10px; }
-          .product-price { font-size: 20px; font-weight: bold; color: #000; margin-top: 10px; }
-          .brand-header { text-align:center; margin-bottom:12px; }
-          .brand-header img { max-height:44px; max-width:110px; object-fit:contain; display:block; margin:0 auto 4px; }
-          .brand-name { font-size:11px; color:#475569; letter-spacing:1px; }
-        </style>
-      </head>
-      <body>
-        <div style="width:4in;">
-          <div class="brand-header">
-            ${logoHtml}
-            <div class="brand-name">${branding.storeName}</div>
-          </div>
-          <div class="barcode-container">
-            <div class="product-info">${product.category}</div>
-            <div class="product-name">${product.name}</div>
-            <div class="barcode-image">${barcodeSVGString}</div>
-            <div class="product-price">${formatPrice(product.selling_price)}</div>
-          </div>
-          ${footerHtml}
-        </div>
-        <script>
-          window.onload = function() {
-            window.print();
-            window.onafterprint = () => window.close();
-          }
-        </script>
-      </body>
-      </html>
-    `;
-
-    printWindow.document.write(barcodeHTML);
-    printWindow.document.close();
   };
 
   const handleDownload = () => {
@@ -177,16 +122,34 @@ export default function BarcodeModal({ isOpen, product, onClose }: BarcodeModalP
           </div>
         </div>
 
+        <label className="mb-4 flex items-center justify-between text-sm font-medium text-slate-700 dark:text-slate-300">
+          {t("printlabels.copies")}
+          <input
+            type="number"
+            min={1}
+            max={300}
+            value={copies}
+            onChange={(e) => setCopies(Math.min(300, Math.max(1, parseInt(e.target.value) || 1)))}
+            className="w-24 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white outline-none focus:border-indigo-500 dark:focus:border-sky-400"
+          />
+        </label>
+        {notice && (
+          <p role="status" className={`mb-4 text-sm font-medium ${notice.ok ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+            {notice.text}
+          </p>
+        )}
+
         {/* Actions */}
         <div className="flex gap-3">
           <button
             onClick={handlePrint}
+            disabled={printing}
             className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-indigo-600 dark:bg-sky-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 dark:hover:bg-sky-600 active:scale-95 transition-transform"
           >
             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4" />
             </svg>
-            {t("common.print")}
+            {printing ? t("orders.printing") : t("printlabels.printpos")}
           </button>
           <button
             onClick={handleDownload}

@@ -188,6 +188,27 @@ def _barcode_bytes(value: str, height: int = 70) -> bytes:
     return setup + b"\x1dw\x02\x1dkI" + bytes([len(data)]) + data + b"\n"  # CODE128
 
 
+def build_labels(store_name: str, labels: list[dict], cut_each: bool = True) -> bytes:
+    """Product labels for a POS printer. Each label: name, barcode, price (str), copies."""
+    out = bytearray(_ESC_INIT + _ESC_CENTER)
+    store = _printable(store_name)[:RECEIPT_COLUMNS]
+    for label in labels:
+        one = bytearray()
+        if store:
+            one += store.encode() + b"\n"
+        one += _ESC_BOLD_ON
+        for line in textwrap.wrap(_printable(label["name"]), RECEIPT_COLUMNS)[:2]:
+            one += line.encode() + b"\n"
+        one += _barcode_bytes(label["barcode"], 80)
+        one += _ESC_SIZE_BIG + _printable(label["price"])[: RECEIPT_COLUMNS // 2].encode() + b"\n"
+        one += _ESC_SIZE_NORMAL + _ESC_BOLD_OFF
+        one += _ESC_FEED_AND_CUT if cut_each else b"\n" + b"- " * (RECEIPT_COLUMNS // 2) + b"\n\n"
+        out += bytes(one) * label["copies"]
+    if not cut_each:
+        out += _ESC_FEED_AND_CUT
+    return bytes(out)
+
+
 def _windows_printing():
     """The Windows spooler module, whether the backend runs as a package or directly."""
     try:

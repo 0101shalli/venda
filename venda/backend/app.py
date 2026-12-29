@@ -29,14 +29,14 @@ try:
     from .database import create_db_and_tables, get_session, engine
     from .models import User, Product, Batch, InventoryTransaction, Sale, SaleItem, SystemSetting, UserSession, ActivityLog, StoreCredit, LendingAccount, BorrowCard, BorrowCardItem, PaymentGateway, PaymentTransaction
     from . import access, payments, validation
-    from .utils import build_receipt, list_system_printers, print_receipt_with_timeout
+    from .utils import build_labels, build_receipt, list_system_printers, print_receipt_with_timeout
 except (ImportError, SystemError):
     from database import create_db_and_tables, get_session, engine
     from models import User, Product, Batch, InventoryTransaction, Sale, SaleItem, SystemSetting, UserSession, ActivityLog, StoreCredit, LendingAccount, BorrowCard, BorrowCardItem, PaymentGateway, PaymentTransaction
     import access
     import payments
     import validation
-    from utils import build_receipt, list_system_printers, print_receipt_with_timeout
+    from utils import build_labels, build_receipt, list_system_printers, print_receipt_with_timeout
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
@@ -1713,6 +1713,52 @@ def _print_receipt(receipt: dict, printer: tuple[str, str] | None = None) -> Non
 @app.get("/api/printers")
 def get_printers():
     return {"printers": list_system_printers()}
+
+
+class LabelRequestItem(BaseModel):
+    product_id: int
+    copies: int = 1
+
+
+class LabelPrintRequest(BaseModel):
+    items: list[LabelRequestItem]
+    cut_each: bool = True
+
+
+@app.post("/api/print/labels")
+def print_labels(body: LabelPrintRequest):
+    """Print product labels on the POS printer."""
+    if not body.items:
+        raise HTTPException(status_code=400, detail="Select at least one product")
+    if any(i.copies < 1 for i in body.items):
+        raise HTTPException(status_code=400, detail="Copies must be at least 1")
+    count = sum(i.copies for i in body.items)
+    if count > 300:
+        raise HTTPException(status_code=400, detail="Print at most 300 labels at a time")
+    with get_session() as session:
+        currency = _get_setting(session, "currency") or "XAF"
+        labels = []
+        for item in body.items:
+            product = session.get(Product, item.product_id)
+            if not product:
+                raise HTTPException(status_code=404, detail="Product not found")
+            if len(product.barcode) > 23 or not product.barcode.isascii():
+                raise HTTPException(status_code=400, detail=f"The barcode of {product.name} cannot be printed (23 plain characters at most)")
+            labels.append({
+                "name": product.name,
+                "barcode": product.barcode,
+                "price": f"{currency} {product.selling_price:,.2f}",
+                "copies": item.copies,
+            })
+        store_name = _get_setting(session, "store_name") or ""
+        printer_type = _get_setting(session, "printer_type") or "system"
+        printer_device = _get_setting(session, "printer_device") or ""
+    result = print_receipt_with_timeout(
+        build_labels(store_name, labels, body.cut_each), printer_type, printer_device, wait=25 + count,
+    )
+    if not result["success"]:
+        raise HTTPException(status_code=503, detail=result["error"])
+    return {"message": "Labels printed", "count": count}
 
 
 class ReceiptItem(BaseModel):

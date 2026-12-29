@@ -26,3 +26,7 @@ export const printReceipt = (receipt: Receipt) => sendToPrinter("/api/print/rece
 /** Print a test page on the given printer, whether or not it is saved in Settings. */
 export const printTestPage = (printerType: string, printerDevice: string) =>
   sendToPrinter("/api/print/test", { printer_type: printerType, printer_device: printerDevice });
+
+/** Print product labels on the POS printer chosen in Settings. */
+export const printLabels = (items: { product_id: number; copies: number }[], cutEach = true) =>
+  sendToPrinter("/api/print/labels", { items, cut_each: cutEach });

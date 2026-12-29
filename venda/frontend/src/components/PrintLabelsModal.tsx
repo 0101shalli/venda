@@ -7,6 +7,7 @@ import { useLanguage } from "../context/LanguageContext";
 import { buildLabelsHtml, barcodeToPngDataUrl } from "../utils/labels";
 import { barcodeFormat } from "../utils/barcode";
 import { fetchStoreBranding } from "./creditsShared";
+import { printLabels } from "../utils/receipt";
 
 type PrintLabelsModalProps = {
   isOpen: boolean;
@@ -33,6 +34,10 @@ export default function PrintLabelsModal({ isOpen, onClose }: PrintLabelsModalPr
   const [generatingPdf, setGeneratingPdf] = useState(false);
   const [printPreviewOpen, setPrintPreviewOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
+  const [copies, setCopies] = useState<Record<number, number>>({});
+  const [cutEach, setCutEach] = useState(true);
+  const [printing, setPrinting] = useState(false);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
 
   const filtered = useMemo(
@@ -111,6 +116,8 @@ export default function PrintLabelsModal({ isOpen, onClose }: PrintLabelsModalPr
       setSelectedIds(new Set());
       setPrintPreviewOpen(false);
       setError(null);
+      setCopies({});
+      setNotice(null);
     }
   }, [isOpen, fetchProducts]);
 
@@ -197,6 +204,25 @@ export default function PrintLabelsModal({ isOpen, onClose }: PrintLabelsModalPr
       alert(t("printlabels.pdferror"));
     } finally {
       setGeneratingPdf(false);
+    }
+  };
+
+  const labelCount = [...selectedIds].reduce((sum, id) => sum + (copies[id] ?? 1), 0);
+
+  const printOnPosPrinter = async () => {
+    if (selectedCount === 0) {
+      alert(t("printlabels.selectone"));
+      return;
+    }
+    setPrinting(true);
+    setNotice(null);
+    try {
+      await printLabels([...selectedIds].map((id) => ({ product_id: id, copies: copies[id] ?? 1 })), cutEach);
+      setNotice({ ok: true, text: `${labelCount} ${t("printlabels.printed")}` });
+    } catch (err: any) {
+      setNotice({ ok: false, text: `${t("printlabels.notprinted")}: ${err.message}` });
+    } finally {
+      setPrinting(false);
     }
   };
 
@@ -313,6 +339,21 @@ export default function PrintLabelsModal({ isOpen, onClose }: PrintLabelsModalPr
                       <div className="shrink-0 text-sm font-semibold text-slate-700 dark:text-slate-300">
                         {formatPrice(p.selling_price)}
                       </div>
+                      {isSelected && (
+                        <input
+                          type="number"
+                          min={1}
+                          max={300}
+                          value={copies[pid] ?? 1}
+                          onChange={(e) => {
+                            const value = Math.min(300, Math.max(1, parseInt(e.target.value) || 1));
+                            setCopies((prev) => ({ ...prev, [pid]: value }));
+                          }}
+                          aria-label={`${t("printlabels.copies")} - ${p.name}`}
+                          title={t("printlabels.copies")}
+                          className="w-16 shrink-0 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-2 py-1.5 text-sm text-slate-900 dark:text-white outline-none focus:border-indigo-500 dark:focus:border-sky-400"
+                        />
+                      )}
                       <button
                         type="button"
                         onClick={() => toggle(pid)}
@@ -332,7 +373,16 @@ export default function PrintLabelsModal({ isOpen, onClose }: PrintLabelsModalPr
           </div>
 
           {/* Footer */}
-          <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-700 flex flex-wrap gap-3 justify-end">
+          {notice && (
+            <p role="status" className={`px-6 pt-3 text-sm font-medium ${notice.ok ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+              {notice.text}
+            </p>
+          )}
+          <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-700 flex flex-wrap items-center gap-3 justify-end">
+            <label className="mr-auto flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+              <input type="checkbox" checked={cutEach} onChange={(e) => setCutEach(e.target.checked)} className="accent-indigo-600" />
+              {t("printlabels.cuteach")}
+            </label>
             <button
               type="button"
               onClick={onClose}
@@ -343,9 +393,9 @@ export default function PrintLabelsModal({ isOpen, onClose }: PrintLabelsModalPr
             <button
               type="button"
               onClick={handlePrint}
-              className="rounded-lg bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-sm font-semibold text-white active:scale-95 transition-transform"
+              className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 active:scale-95 transition-transform"
             >
-              {t("common.print")}
+              {t("printlabels.printsheet")}
             </button>
             <button
               type="button"
@@ -354,6 +404,14 @@ export default function PrintLabelsModal({ isOpen, onClose }: PrintLabelsModalPr
               className="rounded-lg bg-indigo-600 dark:bg-sky-500 hover:bg-indigo-700 dark:hover:bg-sky-600 px-4 py-2 text-sm font-semibold text-white active:scale-95 transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {generatingPdf ? t("printlabels.generating") : t("printlabels.printpdf")}
+            </button>
+            <button
+              type="button"
+              onClick={printOnPosPrinter}
+              disabled={printing}
+              className="rounded-lg bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-sm font-semibold text-white active:scale-95 transition-transform disabled:opacity-50"
+            >
+              {printing ? t("orders.printing") : `${t("printlabels.printpos")}${labelCount ? ` (${labelCount})` : ""}`}
             </button>
           </div>
         </div>

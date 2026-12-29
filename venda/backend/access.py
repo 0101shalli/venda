@@ -95,6 +95,7 @@ _GROUPS = {
         PUT  /api/inventory/{product_id}
         DELETE /api/inventory/{product_id}
         POST /api/inventory/{product_id}/stock
+        POST /api/print/labels
     """,
     ADMIN: """
         PUT  /api/settings
