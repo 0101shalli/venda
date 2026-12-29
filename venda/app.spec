@@ -10,6 +10,7 @@ IS_WINDOWS = sys.platform == "win32"
 
 hiddenimports = collect_submodules("uvicorn")
 hiddenimports += collect_submodules("passlib.handlers")
+hiddenimports += collect_submodules("rapidocr_onnxruntime")
 hiddenimports += ["windows_printing"]  # imported only when running on Windows
 if IS_WINDOWS:
     hiddenimports += ["webview.platforms.winforms", "webview.platforms.edgechromium"]
@@ -24,6 +25,7 @@ a = Analysis(
     binaries=[],
     datas=[
         (str(ROOT / "frontend" / "dist"), "frontend/dist"),
+        *collect_data_files("rapidocr_onnxruntime"),  # OCR models
         *collect_data_files("escpos"),
     ],
     hiddenimports=hiddenimports,

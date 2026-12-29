@@ -68,6 +68,7 @@ _GROUPS = {
         GET  /api/analytics/detailed
         GET  /api/lending/stats
         GET  /api/lending/accounts/search
+        POST /api/lending/check-id
         POST /api/lending/accounts
         GET  /api/lending/accounts/{account_id}
         PUT  /api/lending/accounts/{account_id}

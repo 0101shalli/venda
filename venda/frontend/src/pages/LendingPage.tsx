@@ -4,6 +4,8 @@ import { useCurrency } from "../context/CurrencyContext";
 import { useLanguage } from "../context/LanguageContext";
 import { fetchStoreBranding, type StoreBranding } from "../components/creditsShared";
 import { printReceipt } from "../utils/receipt";
+import { getAuth } from "../services/auth";
+import { firstError, isEmail, isPastDate, isPersonName, isPhone, readImage, shrinkImage } from "../utils/validation";
 
 interface BorrowCardSummary {
   id: number;
@@ -123,6 +125,68 @@ function getImageNaturalSize(dataUrl: string): Promise<{ width: number; height: 
   });
 }
 
+type Side = "front" | "back";
+type IdCheck = { state: "checking" | "ok" | "rejected" | "failed"; code?: string; warnings?: string[] };
+
+/** Ask the server whether a newly chosen picture shows an ID, again whenever the related fields change. */
+function useIdCheck(side: Side, image: string, original: string, form: LendingAccount): IdCheck | null {
+  const [result, setResult] = useState<IdCheck | null>(null);
+  const { government_id_type: idType, government_id_number: idNumber, full_name: fullName } = form;
+
+  useEffect(() => {
+    if (!image || image === original) {
+      setResult(null);
+      return;
+    }
+    const controller = new AbortController();
+    setResult({ state: "checking" });
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await fetch("/api/lending/check-id", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image, side, id_type: idType, id_number: idNumber, full_name: fullName }),
+          signal: controller.signal,
+        });
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        setResult({ state: data.ok ? "ok" : "rejected", code: data.code, warnings: data.warnings });
+      } catch {
+        if (!controller.signal.aborted) setResult({ state: "failed" });
+      }
+    }, 500);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [side, image, original, idType, idNumber, fullName]);
+
+  return result;
+}
+
+function IdCheckNotice({ check }: { check: IdCheck | null }) {
+  const { t } = useLanguage();
+  if (!check) return null;
+  if (check.state === "checking") {
+    return <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{t("idcheck.checking")}</p>;
+  }
+  if (check.state !== "ok") {
+    return (
+      <p role="alert" className="mt-2 text-xs font-semibold text-rose-600 dark:text-rose-400">
+        ✗ {t(check.state === "failed" ? "idcheck.failed" : `idcheck.${check.code}`)}
+      </p>
+    );
+  }
+  return (
+    <div className="mt-2 text-xs">
+      <p className="font-semibold text-emerald-600 dark:text-emerald-400">✓ {t("idcheck.valid")}</p>
+      {check.warnings?.map((w) => (
+        <p key={w} className="text-amber-600 dark:text-amber-400">{t(`idcheck.${w}`)}</p>
+      ))}
+    </div>
+  );
+}
+
 function AccountFormModal({
   account,
   onClose,
@@ -138,24 +202,51 @@ function AccountFormModal({
   const [error, setError] = useState<string | null>(null);
   const frontRef = useRef<HTMLInputElement>(null);
   const backRef = useRef<HTMLInputElement>(null);
+  const [override, setOverride] = useState(false);
+  const frontCheck = useIdCheck("front", form.id_front_image, account?.id_front_image ?? "", form);
+  const backCheck = useIdCheck("back", form.id_back_image, account?.id_back_image ?? "", form);
+  const checks = [frontCheck, backCheck];
+  const checking = checks.some((c) => c?.state === "checking");
+  const rejected = checks.some((c) => c?.state === "rejected");
+  const canOverride = getAuth()?.role === "admin";
 
   const update = (field: keyof LendingAccount, value: string | number) =>
     setForm((prev) => ({ ...prev, [field]: value }));
 
-  const handleImage = (side: "front" | "back") => (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handleImage = (side: Side) => async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const dataUrl = reader.result as string;
-      setForm((prev) => (side === "front" ? { ...prev, id_front_image: dataUrl } : { ...prev, id_back_image: dataUrl }));
-    };
-    reader.readAsDataURL(file);
+    try {
+      const image = await shrinkImage(await readImage(file));
+      setForm((prev) => ({ ...prev, [side === "front" ? "id_front_image" : "id_back_image"]: image }));
+      setOverride(false);
+      setError(null);
+    } catch (err: any) {
+      setError(t(err.message));
+    } finally {
+      input.value = "";
+    }
   };
 
   const handleSave = async () => {
     if (!form.full_name.trim()) {
       setError("Full name is required.");
+      return;
+    }
+    const idNumber = form.government_id_number.trim();
+    const problem = firstError([
+      [isPersonName(form.full_name), "validation.name"],
+      [isPastDate(form.date_of_birth), "validation.birthdate"],
+      [isPhone(form.contact), "validation.phone"],
+      [isEmail(form.email), "validation.email"],
+      [Number(form.max_lending_amount) >= 0, "validation.notnegative"],
+      [/^[A-Za-z0-9][A-Za-z0-9 /-]{3,29}$/.test(idNumber) && /\d/.test(idNumber), "validation.idnumber"],
+      [account != null || !!form.id_front_image, "idcheck.required"],
+      [!rejected || override, "idcheck.fixfirst"],
+    ]);
+    if (problem) {
+      setError(t(problem));
       return;
     }
     setSaving(true);
@@ -176,6 +267,7 @@ function AccountFormModal({
         government_id_type: form.government_id_type,
         id_front_image: form.id_front_image,
         id_back_image: form.id_back_image,
+        id_override: override,
       };
       const res = await fetch(
         isEdit ? `/api/lending/accounts/${account.id}` : "/api/lending/accounts",
@@ -256,6 +348,7 @@ function AccountFormModal({
             <input
               type="date"
               value={form.date_of_birth}
+              max={new Date().toISOString().slice(0, 10)}
               onChange={(e) => update("date_of_birth", e.target.value)}
               className="mt-1 block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none"
             />
@@ -284,7 +377,7 @@ function AccountFormModal({
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Contact</label>
             <input
-              type="text"
+              type="tel"
               value={form.contact}
               onChange={(e) => update("contact", e.target.value)}
               className="mt-1 block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none"
@@ -305,6 +398,7 @@ function AccountFormModal({
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Max Lending Amount</label>
             <input
               type="number"
+              min="0"
               value={form.max_lending_amount}
               onChange={(e) => update("max_lending_amount", e.target.value)}
               className="mt-1 block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none"
@@ -312,7 +406,7 @@ function AccountFormModal({
           </div>
 
           <div className="md:col-span-2">
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Government ID Number</label>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Government ID Number *</label>
             <input
               type="text"
               value={form.government_id_number}
@@ -344,7 +438,7 @@ function AccountFormModal({
           </div>
 
           <div className="md:col-span-2">
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">ID Document - Front</label>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">ID Document - Front *</label>
             <input ref={frontRef} type="file" accept="image/*" onChange={handleImage("front")} className="hidden" />
             <button
               type="button"
@@ -357,6 +451,7 @@ function AccountFormModal({
                 <>Upload Front of ID</>
               )}
             </button>
+            <IdCheckNotice check={frontCheck} />
           </div>
 
           <div className="md:col-span-2">
@@ -373,7 +468,14 @@ function AccountFormModal({
                 <>Upload Back of ID</>
               )}
             </button>
+            <IdCheckNotice check={backCheck} />
           </div>
+          {rejected && canOverride && (
+            <label className="md:col-span-2 flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
+              <input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} className="mt-1 accent-sky-600" />
+              {t("idcheck.override")}
+            </label>
+          )}
         </div>
 
         <div className="mt-6 flex justify-end gap-3">
@@ -388,7 +490,7 @@ function AccountFormModal({
           <button
             type="button"
             onClick={handleSave}
-            disabled={saving}
+            disabled={saving || checking}
             className="rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white px-6 py-2.5 text-sm font-bold transition-colors"
           >
             {saving ? "Saving..." : "Save"}

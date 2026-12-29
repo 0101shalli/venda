@@ -28,12 +28,13 @@ from sqlmodel import delete, select, text
 try:
     from .database import create_db_and_tables, get_session, engine
     from .models import User, Product, Batch, InventoryTransaction, Sale, SaleItem, SystemSetting, UserSession, ActivityLog, StoreCredit, LendingAccount, BorrowCard, BorrowCardItem, PaymentGateway, PaymentTransaction
-    from . import access, payments, validation
+    from . import access, id_check, payments, validation
     from .utils import build_labels, build_receipt, list_system_printers, print_receipt_with_timeout
 except (ImportError, SystemError):
     from database import create_db_and_tables, get_session, engine
     from models import User, Product, Batch, InventoryTransaction, Sale, SaleItem, SystemSetting, UserSession, ActivityLog, StoreCredit, LendingAccount, BorrowCard, BorrowCardItem, PaymentGateway, PaymentTransaction
     import access
+    import id_check
     import payments
     import validation
     from utils import build_labels, build_receipt, list_system_printers, print_receipt_with_timeout
@@ -3766,29 +3767,86 @@ def search_lending_accounts(q: str = "", status: str = ""):
     return results
 
 
+ID_TYPES = ("national_id", "driving_license", "passport")
+
+
+class IdCheckRequest(BaseModel):
+    image: str
+    side: str = "front"
+    id_type: str = ""
+    id_number: str = ""
+    full_name: str = ""
+
+
+@app.post("/api/lending/check-id")
+def check_id_document(body: IdCheckRequest):
+    """Tell whether a picture shows an ID, so the form can warn before saving."""
+    return id_check.check_id_image(
+        body.image, "back" if body.side == "back" else "front", body.id_type, body.id_number, body.full_name,
+    )
+
+
+def _clean_lending_account(request: Request, session, data: dict, current: LendingAccount | None = None) -> dict:
+    """Check a lending account form, including that new ID pictures show an ID."""
+    checks = {
+        "full_name": lambda v: validation.clean_name(v, "Full name", required=True),
+        "sex": validation.clean_text,
+        "date_of_birth": lambda v: validation.clean_date(v, "Date of birth", past=True),
+        "place_of_birth": validation.clean_text,
+        "address": validation.clean_text,
+        "contact": lambda v: validation.clean_phone(v, "Contact"),
+        "email": lambda v: validation.clean_email(v),
+        "max_lending_amount": lambda v: validation.clean_number(v, "Maximum lending amount"),
+        "government_id_number": validation.clean_text,
+        "government_id_type": validation.clean_text,
+        "id_front_image": validation.clean_text,
+        "id_back_image": validation.clean_text,
+    }
+    values = {
+        field: check(data.get(field)) for field, check in checks.items() if current is None or field in data
+    }
+
+    if values.get("sex") not in (None, "", "Male", "Female"):
+        raise HTTPException(status_code=400, detail="Sex must be Male or Female")
+    if "government_id_type" in values and values["government_id_type"] not in ID_TYPES:
+        raise HTTPException(status_code=400, detail="Choose the type of government ID")
+    if "government_id_number" in values:
+        number = values["government_id_number"]
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 /-]{3,29}", number) or not re.search(r"\d", number):
+            raise HTTPException(status_code=400, detail="Government ID number must be 4 to 30 letters and digits")
+        clash = session.exec(select(LendingAccount).where(LendingAccount.government_id_number == number)).first()
+        if clash and (current is None or clash.id != current.id):
+            raise HTTPException(status_code=400, detail="A lending account with this Government ID number already exists.")
+    if current is None and not values["id_front_image"]:
+        raise HTTPException(status_code=400, detail="A photo of the front of the ID document is required")
+
+    for side in ("front", "back"):
+        field = f"id_{side}_image"
+        image = values.get(field)
+        if not image or (current is not None and image == getattr(current, field)):
+            continue
+        result = id_check.check_id_image(
+            image, side, values.get("government_id_type") or (current.government_id_type if current else ""),
+        )
+        if result["ok"]:
+            continue
+        # The reader can fail on a worn but genuine card, so an administrator who
+        # has seen it may accept the picture. That decision is logged.
+        actor, actor_id = _request_actor(request, session)
+        user = session.get(User, actor_id) if actor_id else None
+        if data.get("id_override") and result["code"] not in ("bad_file", "too_large") and user and user.role == "admin":
+            log_activity(actor, actor_id, "ID_CHECK_OVERRIDE",
+                         f"Accepted the {side} ID picture of {values.get('full_name') or current.full_name} despite: {result['message']}")
+            continue
+        raise HTTPException(status_code=400, detail=f"ID document ({side}): {result['message']}")
+    return values
+
+
 @app.post("/api/lending/accounts")
 def create_lending_account(request: Request, data: dict):
-    import uuid
     barcode = f"LEN{uuid.uuid4().hex[:10].upper()}"
     with get_session() as session:
-        existing = session.exec(select(LendingAccount).where(LendingAccount.government_id_number == data.get("government_id_number"))).first()
-        if existing:
-            raise HTTPException(status_code=400, detail="A lending account with this Government ID number already exists.")
-        acc = LendingAccount(
-            barcode=barcode,
-            full_name=data.get("full_name", ""),
-            sex=data.get("sex", ""),
-            date_of_birth=data.get("date_of_birth", ""),
-            place_of_birth=data.get("place_of_birth", ""),
-            address=data.get("address", ""),
-            contact=data.get("contact", ""),
-            email=data.get("email", ""),
-            max_lending_amount=float(data.get("max_lending_amount", 0)),
-            government_id_number=data.get("government_id_number", ""),
-            government_id_type=data.get("government_id_type", ""),
-            id_front_image=data.get("id_front_image", ""),
-            id_back_image=data.get("id_back_image", ""),
-        )
+        acc = LendingAccount(barcode=barcode, **_clean_lending_account(request, session, data))
         session.add(acc)
         session.commit()
         session.refresh(acc)
@@ -3837,23 +3895,13 @@ def get_lending_account(account_id: int):
 
 
 @app.put("/api/lending/accounts/{account_id}")
-def update_lending_account(account_id: int, data: dict):
+def update_lending_account(request: Request, account_id: int, data: dict):
     with get_session() as session:
         acc = session.get(LendingAccount, account_id)
         if not acc:
             raise HTTPException(status_code=404, detail="Lending account not found.")
-        if "full_name" in data: acc.full_name = data["full_name"]
-        if "sex" in data: acc.sex = data["sex"]
-        if "date_of_birth" in data: acc.date_of_birth = data["date_of_birth"]
-        if "place_of_birth" in data: acc.place_of_birth = data["place_of_birth"]
-        if "address" in data: acc.address = data["address"]
-        if "contact" in data: acc.contact = data["contact"]
-        if "email" in data: acc.email = data["email"]
-        if "max_lending_amount" in data: acc.max_lending_amount = float(data["max_lending_amount"])
-        if "government_id_number" in data: acc.government_id_number = data["government_id_number"]
-        if "government_id_type" in data: acc.government_id_type = data["government_id_type"]
-        if "id_front_image" in data: acc.id_front_image = data["id_front_image"]
-        if "id_back_image" in data: acc.id_back_image = data["id_back_image"]
+        for field, value in _clean_lending_account(request, session, data, acc).items():
+            setattr(acc, field, value)
         acc.updated_at = datetime.utcnow()
         session.add(acc)
         session.commit()
