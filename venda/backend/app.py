@@ -30,12 +30,12 @@ from sqlmodel import delete, select, text
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 try:
-    from .database import create_db_and_tables, get_session, engine
+    from .database import convert_venda2_db, create_db_and_tables, engine, get_session, is_venda2_db
     from .models import User, Product, Batch, InventoryTransaction, Sale, SaleItem, SystemSetting, UserSession, ActivityLog, StoreCredit, LendingAccount, BorrowCard, BorrowCardItem, PaymentGateway, PaymentTransaction, FinancialEntry
     from . import access, id_check, payments, validation
     from .utils import build_labels, build_receipt, list_system_printers, print_receipt_with_timeout
 except (ImportError, SystemError):
-    from database import create_db_and_tables, get_session, engine
+    from database import convert_venda2_db, create_db_and_tables, engine, get_session, is_venda2_db
     from models import User, Product, Batch, InventoryTransaction, Sale, SaleItem, SystemSetting, UserSession, ActivityLog, StoreCredit, LendingAccount, BorrowCard, BorrowCardItem, PaymentGateway, PaymentTransaction, FinancialEntry
     import access
     import id_check
@@ -3352,6 +3352,13 @@ def import_database(request: Request, file: UploadFile = File(...)):
 
         # Never touch the live database until the upload is known to be good.
         _validate_store_db(upload_path)
+        if is_venda2_db(upload_path):
+            converted = os.path.join(tmp_dir, "converted.db")
+            try:
+                convert_venda2_db(upload_path, converted)
+            except Exception as e:
+                raise HTTPException(status_code=400, detail=f"This Venda 2 backup could not be converted: {e}")
+            upload_path = converted
         _copy_sqlite_db(db_path, backup_path)
         try:
             engine.dispose()
