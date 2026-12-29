@@ -3,13 +3,17 @@ import io
 import json
 import logging
 import math
+import mimetypes
 import os
 import random
 import re
 import shutil
+import socket
 import sys
 import tempfile
 import threading
+import time
+import urllib.request
 import uuid
 import webbrowser
 from datetime import datetime, timedelta, timezone
@@ -65,6 +69,11 @@ def _get_static_dir() -> str:
 
 
 static_dir = _get_static_dir()
+
+# Windows takes these from the registry, where other programs may have changed
+# them; browsers refuse to run scripts sent as text/plain.
+for _type, _extension in (("text/javascript", ".js"), ("text/css", ".css"), ("image/svg+xml", ".svg")):
+    mimetypes.add_type(_type, _extension)
 
 
 
@@ -4965,9 +4974,114 @@ def start_api_server(port: int = 8000):
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="info")
 
 
+def _prepare_packaged_app() -> None:
+    """Undo two things about packaged programs that break the app."""
+    if not getattr(sys, "frozen", False):
+        return
+    # PyInstaller points this at its own libraries, which breaks the programs
+    # we start (the browser, lp). It is only read when a process starts.
+    original = os.environ.pop("LD_LIBRARY_PATH_ORIG", None)
+    if original:
+        os.environ["LD_LIBRARY_PATH"] = original
+    else:
+        os.environ.pop("LD_LIBRARY_PATH", None)
+    # The Windows program has no console: without an output, logging fails and
+    # the server cannot start. Keep the messages in the data folder instead.
+    if sys.stdout is None or sys.stderr is None:
+        path = os.path.join(os.path.dirname(engine.url.database), "venda.log")
+        try:
+            too_big = os.path.getsize(path) > 2_000_000
+        except OSError:
+            too_big = False
+        try:
+            log = open(path, "w" if too_big else "a", encoding="utf-8", errors="replace", buffering=1)
+        except OSError:
+            log = open(os.devnull, "w", encoding="utf-8")
+        sys.stdout = sys.stdout or log
+        sys.stderr = sys.stderr or log
+
+
+def self_check() -> int:
+    """Try the parts that are only loaded when used. build.py runs this on every package."""
+    from PIL import Image
+
+    def pdf():
+        from fpdf import FPDF
+        document = FPDF()
+        document.add_page()
+        document.set_font("Helvetica", size=10)
+        document.cell(0, 5, "Venda")
+        assert bytes(document.output()).startswith(b"%PDF")
+
+    def receipt():
+        logo = io.BytesIO()
+        Image.new("RGB", (40, 20), "black").save(logo, "PNG")
+        data = build_receipt({"name": "Venda", "logo": "data:image/png;base64," + base64.b64encode(logo.getvalue()).decode()},
+                             {"barcode": "7501234567893"})
+        assert b"\x1dv0" in data
+
+    def printers():
+        import escpos.printer  # noqa: F401
+        import serial  # noqa: F401
+        import usb.core  # noqa: F401
+        if os.name == "nt":
+            import windows_printing
+            windows_printing.list_printers()
+        else:
+            list_system_printers()
+
+    def id_reader():
+        import numpy
+        from rapidocr_onnxruntime import RapidOCR
+        RapidOCR()(numpy.full((60, 200, 3), 255, dtype="uint8"))
+
+    def qr_code():
+        import qrcode
+        qrcode.make("Venda").save(io.BytesIO())
+
+    def encryption():
+        assert payments.decrypt_secret(payments.encrypt_secret("Venda")) == "Venda"
+
+    def passwords():
+        assert verify_password("Venda", get_password_hash("Venda"))
+
+    def frontend():
+        assert os.path.isfile(os.path.join(static_dir, "index.html"))
+
+    def window():
+        if os.name == "nt":
+            import clr  # noqa: F401
+
+    failed = 0
+    for check in (pdf, receipt, printers, id_reader, qr_code, encryption, passwords, frontend, window):
+        try:
+            check()
+            print(f"ok      {check.__name__}")
+        except Exception as exc:
+            failed += 1
+            print(f"FAILED  {check.__name__}: {type(exc).__name__}: {exc}")
+    return 1 if failed else 0
+
+
+def _show_error(message: str) -> None:
+    print(message)
+    if os.name == "nt":
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, message, "Venda", 0x10)
+
+
 def _desktop_backend_available() -> bool:
     if webview is None:
         return False
+    if os.name == "nt":
+        try:
+            # Without WebView2 the window would use Internet Explorer, which
+            # cannot show the app.
+            from webview.platforms.winforms import is_chromium
+            return bool(is_chromium)
+        except Exception as exc:
+            print(f"Desktop window unavailable: {exc}")
+            return False
     if sys.platform.startswith("linux"):
         for module_name in ("gi", "qtpy"):
             try:
@@ -4979,21 +5093,64 @@ def _desktop_backend_available() -> bool:
     return True
 
 
+def _venda_answers(url: str) -> bool:
+    try:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(f"{url}/api/health", timeout=2) as response:
+            return json.load(response).get("app") == "venda-v1"
+    except Exception:
+        return False
+
+
+def _free_port(preferred: int) -> int:
+    """The preferred port, or the next one that no other program uses."""
+    for port in range(preferred, preferred + 20):
+        with socket.socket() as probe:
+            if os.name != "nt":  # as uvicorn does; on Windows it would hide a used port
+                probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                probe.bind(("127.0.0.1", port))
+                return port
+            except OSError:
+                continue
+    return preferred
+
+
 def start_desktop():
     api_port = int(os.getenv("STORE_API_PORT", "8000"))
-    server_thread = threading.Thread(target=start_api_server, args=(api_port,), daemon=True)
-    server_thread.start()
+    server_thread = None
+    if not _venda_answers(f"http://127.0.0.1:{api_port}"):  # else Venda is already running
+        api_port = _free_port(api_port)
+        server_thread = threading.Thread(target=start_api_server, args=(api_port,), daemon=True)
+        server_thread.start()
     url = f"http://127.0.0.1:{api_port}"
+
+    # Opening the window before the server answers would show an error page.
+    deadline = time.monotonic() + 60
+    while server_thread and server_thread.is_alive() and time.monotonic() < deadline and not _venda_answers(url):
+        time.sleep(0.2)
+    if server_thread and not server_thread.is_alive():
+        _show_error(f"Venda could not start. The reason is in {os.path.join(os.path.dirname(engine.url.database), 'venda.log')}"
+                    if getattr(sys, "frozen", False) and os.name == "nt" else "Venda could not start (the reason is shown above).")
+        sys.exit(1)
+
+    if os.getenv("VENDA_NO_WINDOW") and server_thread:  # run as a server only
+        server_thread.join()
+        return
 
     if _desktop_backend_available():
         try:
             webview.create_window("General Store IMS", url, width=1280, height=800)
-            webview.start()
+            # Not private: the window must remember the language and the sign-in.
+            webview.start(private_mode=False, storage_path=os.path.join(os.path.dirname(engine.url.database), "window"))
             return
         except Exception as exc:
             print(f"Desktop window unavailable ({exc}). Opening the app in your browser instead.")
 
     webbrowser.open(url)
+    if server_thread is None:
+        print(f"Venda is already running at {url}.")
+        return
     print(f"Venda is running at {url}. Press Ctrl+C to stop it.")
     try:
         server_thread.join()
@@ -5002,4 +5159,7 @@ def start_desktop():
 
 
 if __name__ == "__main__":
+    _prepare_packaged_app()
+    if "--check" in sys.argv:
+        sys.exit(self_check())
     start_desktop()

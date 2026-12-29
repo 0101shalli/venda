@@ -1,21 +1,29 @@
 import argparse
-import io
+import json
 import os
 import platform
+import re
 import shutil
+import socket
 import subprocess
 import sys
 import tarfile
+import tempfile
+import time
+import urllib.error
+import urllib.request
 import zipfile
 from pathlib import Path
 
+import deps
+
 ROOT = Path(__file__).resolve().parent
 FRONTEND_DIR = ROOT / "frontend"
-BACKEND_DIR = ROOT / "backend"
 FRONTEND_DIST = FRONTEND_DIR / "dist"
 BUILD_DIR = ROOT / "build"
 DIST_DIR = ROOT / "dist"
 APP_NAME = "Venda"
+APP_DIR = DIST_DIR / APP_NAME  # everything the packaged app needs
 IS_WINDOWS = sys.platform == "win32"
 
 
@@ -43,28 +51,12 @@ def normalized_arch() -> str:
 
 
 def executable_path() -> Path:
-    return DIST_DIR / (f"{APP_NAME}.exe" if IS_WINDOWS else APP_NAME)
+    return APP_DIR / (f"{APP_NAME}.exe" if IS_WINDOWS else APP_NAME)
 
 
 def install_backend_dependencies():
-    run_command([
-        sys.executable,
-        "-m",
-        "pip",
-        "install",
-        "--upgrade",
-        "pip",
-        "setuptools",
-        "wheel",
-    ])
-    run_command([
-        sys.executable,
-        "-m",
-        "pip",
-        "install",
-        "-r",
-        str(BACKEND_DIR / "requirements.txt"),
-    ])
+    if not deps.install_python(sys.executable):
+        raise RuntimeError("The Python packages needed for the build could not be installed")
 
 
 def ensure_pyinstaller():
@@ -75,17 +67,15 @@ def ensure_pyinstaller():
 
 
 def npm_command(*args: str):
-    npm = shutil.which("npm") or "npm"
-    if IS_WINDOWS and Path(npm).suffix.lower() in {".cmd", ".bat"}:
-        return [os.environ.get("COMSPEC", "cmd.exe"), "/c", npm, *args]
-    return [npm, *args]
+    return deps.npm_command(*args) or ["npm", *args]
 
 
 def build_frontend():
     if not (FRONTEND_DIR / "package.json").exists():
         raise FileNotFoundError("frontend/package.json not found")
 
-    run_command(npm_command("install"), cwd=FRONTEND_DIR)
+    if not deps.install_node():
+        raise RuntimeError("The frontend packages needed for the build could not be installed")
     run_command(npm_command("run", "build"), cwd=FRONTEND_DIR)
 
     if not (FRONTEND_DIST / "index.html").exists():
@@ -93,15 +83,14 @@ def build_frontend():
 
 
 def clean_outputs():
-    target = executable_path()
-    if target.exists():
-        target.unlink()
+    if APP_DIR.is_dir():
+        shutil.rmtree(APP_DIR)
     if BUILD_DIR.exists():
         shutil.rmtree(BUILD_DIR)
     for pattern in ("venda-linux-*.tar.gz", "venda-windows-*.zip"):
         for archive in DIST_DIR.glob(pattern):
             archive.unlink()
-    for legacy in (DIST_DIR / "app", DIST_DIR / "app.exe"):
+    for legacy in (APP_DIR, *(DIST_DIR / name for name in ("app", "app.exe", "Venda.exe", "Venda.bat", "venda.sh"))):
         if legacy.exists():
             legacy.unlink()
 
@@ -137,30 +126,89 @@ def write_text_file(path: Path, text: str, *, newline: str | None = None, mode: 
         path.chmod(mode)
 
 
+def smoke_test(exe: Path):
+    """Start the packaged app as a user would and check that it really works."""
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data_dir:
+        env = dict(os.environ, STORE_DB_PATH=data_dir, STORE_API_PORT=str(port), VENDA_NO_WINDOW="1")
+        log = Path(data_dir) / "venda.log"  # used by the Windows program, which has no console
+
+        def fail(message):
+            details = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
+            raise RuntimeError(f"The packaged app does not work: {message}\n{details}")
+
+        print("Testing the package...")
+        if subprocess.run([str(exe), "--check"], env=env, timeout=300).returncode != 0:
+            fail("a part of it is missing")
+
+        process = subprocess.Popen([str(exe)], env=env)
+        try:
+            url = f"http://127.0.0.1:{port}"
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            deadline = time.monotonic() + 90
+            while True:
+                try:
+                    with opener.open(f"{url}/api/health", timeout=5) as response:
+                        assert json.load(response) == {"app": "venda-v1"}
+                    break
+                except OSError:
+                    if process.poll() is not None:
+                        fail("it stopped while starting")
+                    if time.monotonic() > deadline:
+                        fail("it did not start within 90 seconds")
+                    time.sleep(0.5)
+            with opener.open(f"{url}/sales", timeout=10) as response:
+                page = response.read().decode()
+            script = re.search(r'src="(/assets/[^"]+\.js)"', page)
+            if not script:
+                fail("the frontend is missing")
+            with opener.open(url + script[1], timeout=10) as response:
+                if "javascript" not in response.headers["Content-Type"]:
+                    fail("scripts are sent with the wrong type")
+            request = urllib.request.Request(
+                f"{url}/api/login", json.dumps({"username": "admin", "password": "admin123"}).encode(),
+                {"Content-Type": "application/json"})
+            try:
+                response = opener.open(request, timeout=20)
+            except urllib.error.HTTPError as exc:
+                response = exc  # 403 with a token: the first sign-in must change the password
+            with response:
+                if not json.load(response).get("token"):
+                    fail("signing in does not work")
+        finally:
+            process.terminate()
+            process.wait(timeout=30)
+    print("The package works.")
+
+
 def write_linux_launcher() -> Path:
-    launcher = DIST_DIR / "venda.sh"
+    launcher = APP_DIR / "venda.sh"
     write_text_file(
         launcher,
         """#!/usr/bin/env bash
 set -euo pipefail
 
-HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-APP="$HERE/Venda"
-
-if [ ! -x "$APP" ]; then
-  chmod +x "$APP" 2>/dev/null || true
-fi
-
-exec "$APP" "$@"
+HERE="$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")" && pwd)"
+[ -x "$HERE/Venda" ] || chmod +x "$HERE/Venda" 2>/dev/null || true
+exec "$HERE/Venda" "$@"
 """,
         newline="\n",
         mode=0o755,
     )
+    write_text_file(APP_DIR / "README.txt", (
+        "Venda - General Store IMS\n\n"
+        "Keep all the files of this folder together. To start Venda:\n"
+        "  ./venda.sh\n\n"
+        "It opens in your web browser. Press Ctrl+C in the terminal to stop it.\n"
+        "Your data is kept in ~/.config/GeneralStoreIMS, not in this folder.\n"
+    ), newline="\n")
     return launcher
 
 
 def write_windows_launcher() -> Path:
-    launcher = DIST_DIR / "Venda.bat"
+    launcher = APP_DIR / "Venda.bat"
     write_text_file(
         launcher,
         """@echo off
@@ -169,55 +217,40 @@ start "" "%~dp0Venda.exe" %*
 """,
         newline="\r\n",
     )
+    write_text_file(APP_DIR / "README.txt", (
+        "Venda - General Store IMS\n\n"
+        "1. Extract the whole zip file first. Venda.exe does not work without the\n"
+        "   _internal folder next to it.\n"
+        "2. Double-click Venda.exe. For a desktop icon, right-click it and choose\n"
+        "   Send to > Desktop (create shortcut).\n\n"
+        "Without the Microsoft Edge WebView2 Runtime, Venda opens in your web browser.\n"
+        "Your data is kept in %APPDATA%\\GeneralStoreIMS, not in this folder. If Venda\n"
+        "does not start, the reason is in venda.log there.\n"
+    ), newline="\r\n")
     return launcher
 
 
-def add_text_to_tar(tar: tarfile.TarFile, name: str, text: str):
-    data = text.encode("utf-8")
-    info = tarfile.TarInfo(name)
-    info.size = len(data)
-    info.mode = 0o644
-    tar.addfile(info, io.BytesIO(data))
-
-
-def package_linux(exe: Path, launcher: Path) -> Path:
+def package_linux() -> Path:
     archive = DIST_DIR / f"venda-linux-{normalized_arch()}.tar.gz"
-    readme = (
-        "Venda - General Store IMS\n\n"
-        "Run the application:\n"
-        "  ./venda.sh\n\n"
-        "If needed, make the launcher executable first:\n"
-        "  chmod +x venda.sh Venda\n"
-    )
     with tarfile.open(archive, "w:gz") as tar:
-        for source, arcname, mode in ((exe, "Venda", 0o755), (launcher, "venda.sh", 0o755)):
-            info = tar.gettarinfo(str(source), arcname=arcname)
-            info.mode = mode
-            with open(source, "rb") as handle:
-                tar.addfile(info, handle)
-        add_text_to_tar(tar, "README.txt", readme)
+        tar.add(APP_DIR, arcname=APP_NAME)
     return archive
 
 
-def package_windows(exe: Path, launcher: Path) -> Path:
+def package_windows() -> Path:
     archive = DIST_DIR / f"venda-windows-{normalized_arch()}.zip"
-    readme = (
-        "Venda - General Store IMS\r\n\r\n"
-        "Double-click Venda.exe to start the application.\r\n"
-        "You can also run Venda.bat.\r\n"
-    )
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
-        bundle.write(exe, arcname="Venda.exe")
-        bundle.write(launcher, arcname="Venda.bat")
-        bundle.writestr("README.txt", readme)
+        for path in sorted(APP_DIR.rglob("*")):
+            if path.is_file():
+                bundle.write(path, arcname=Path(APP_NAME) / path.relative_to(APP_DIR))
     return archive
 
 
-def package_desktop(exe: Path, launcher: Path) -> Path:
+def package_desktop() -> Path:
     if current_target() == "linux":
-        return package_linux(exe, launcher)
+        return package_linux()
     if current_target() == "windows":
-        return package_windows(exe, launcher)
+        return package_windows()
     raise RuntimeError(f"Packaging is not implemented for {platform.system()}")
 
 
@@ -264,6 +297,7 @@ def main():
         build_frontend()
 
     exe = build_desktop()
+    smoke_test(exe)
     launcher = write_linux_launcher() if host == "linux" else write_windows_launcher()
 
     if args.no_package:
@@ -271,7 +305,7 @@ def main():
         print(f"Launcher: {launcher}")
         return
 
-    archive = package_desktop(exe, launcher)
+    archive = package_desktop()
     print(f"Desktop build complete: {exe}")
     print(f"Launcher: {launcher}")
     print(f"Package: {archive}")
