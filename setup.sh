@@ -182,19 +182,10 @@ VENV_PY="$VENV_DIR/bin/python"
 
 if [ "$SKIP_BACKEND" -eq 0 ]; then
   info "Setting up the backend..."
+  "$PYTHON_BIN" "$APP_DIR/deps.py" backend
   if [ ! -x "$VENV_PY" ]; then
-    info "Creating Python virtual environment at backend/venv..."
-    "$PYTHON_BIN" -m venv "$VENV_DIR"
+    VENV_PY="$PYTHON_BIN"
   fi
-
-  if [ ! -x "$VENV_PY" ]; then
-    error "The virtual environment was created but $VENV_PY is missing."
-    exit 1
-  fi
-
-  info "Installing/updating Python dependencies..."
-  PIP_DISABLE_PIP_VERSION_CHECK=1 "$VENV_PY" -m pip install --upgrade pip setuptools wheel
-  PIP_DISABLE_PIP_VERSION_CHECK=1 "$VENV_PY" -m pip install -r "$APP_DIR/backend/requirements.txt"
   success "Backend dependencies are ready."
 else
   warn "Skipping backend dependency installation."
@@ -206,15 +197,14 @@ fi
 
 if [ "$SKIP_FRONTEND" -eq 0 ]; then
   info "Setting up the frontend..."
-  cd "$APP_DIR/frontend"
-  if [ -f package-lock.json ] && [ ! -d node_modules ]; then
-    info "Installing Node dependencies with npm ci..."
-    npm ci
-  else
-    info "Installing/updating Node dependencies with npm install..."
-    npm install
-  fi
+  "$PYTHON_BIN" "$APP_DIR/deps.py" frontend
   success "Frontend dependencies are ready."
+  # run.sh uses this copy when the frontend server cannot run.
+  if (cd "$APP_DIR/frontend" && npm run build); then
+    success "Backup copy of the frontend is ready."
+  else
+    warn "The backup copy of the frontend could not be built."
+  fi
 else
   warn "Skipping frontend dependency installation."
 fi

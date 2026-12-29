@@ -1,6 +1,7 @@
 import base64
 import io
 import json
+import logging
 import math
 import os
 import random
@@ -26,6 +27,7 @@ from fastapi.staticfiles import StaticFiles
 from passlib.context import CryptContext
 from pydantic import BaseModel
 from sqlmodel import delete, select, text
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 try:
     from .database import create_db_and_tables, get_session, engine
@@ -4961,9 +4963,31 @@ def get_card_items(card_id: int):
         } for it in items]
 
 
+# launch.py asks every few seconds; keep that out of the log.
+logging.getLogger("uvicorn.access").addFilter(lambda record: "/api/health" not in record.getMessage())
+
+
+@app.get("/api/health")
+def health():
+    return {"app": "venda-v1"}  # Venda 2 may be running on this computer too
+
+
+class FrontendFiles(StaticFiles):
+    """The built frontend. Page addresses such as /sales are handled by index.html."""
+
+    async def get_response(self, path, scope):
+        try:
+            return await super().get_response(path, scope)
+        except StarletteHTTPException as exc:
+            first, last = path.replace("\\", "/").split("/")[0], os.path.basename(path)
+            if exc.status_code != 404 or first == "api" or "." in last:
+                raise
+            return await super().get_response("index.html", scope)
+
+
 # Mount static frontend AFTER all API routes so /api/* routes always take priority
 if os.path.isdir(static_dir):
-    app.mount("/", StaticFiles(directory=static_dir, html=True), name="frontend")
+    app.mount("/", FrontendFiles(directory=static_dir, html=True), name="frontend")
 
 
 def start_api_server(port: int = 8000):
