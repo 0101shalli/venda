@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { Route, Routes, Navigate, useNavigate } from "react-router-dom";
-import { useTheme } from "./context/ThemeContext";
 import { CurrencyProvider } from "./context/CurrencyContext";
 import { LanguageProvider } from "./context/LanguageContext";
 import Sidebar from "./components/Sidebar";
@@ -23,7 +22,6 @@ const routePermissions: Record<string, string[]> = {
 };
 
 function App() {
-  const { theme } = useTheme();
   const [auth, setAuthState] = useState<AuthData | null>(getAuth());
   const [forcePasswordChange, setForcePasswordChange] = useState(false);
   const navigate = useNavigate();
@@ -73,23 +71,7 @@ function App() {
   return (
     <LanguageProvider>
     <CurrencyProvider>
-    <div className={`h-screen flex overflow-hidden ${theme === "dark" ? "dark" : ""}`}>
-      <style>{`
-        :root {
-          --color-primary: ${theme === "dark" ? "#38BDF8" : "#0F172A"};
-          --color-bg: ${theme === "dark" ? "#0B0F19" : "#F8FAFC"};
-          --color-sidebar: ${theme === "dark" ? "#1E293B" : "#FFFFFF"};
-          --color-card: ${theme === "dark" ? "#111827" : "#FFFFFF"};
-          --color-text: ${theme === "dark" ? "#F1F5F9" : "#0F172A"};
-          --color-text-muted: ${theme === "dark" ? "#CBD5E1" : "#64748B"};
-          --color-border: ${theme === "dark" ? "#334155" : "#E2E8F0"};
-        }
-        
-        body {
-          background-color: var(--color-bg);
-          color: var(--color-text);
-        }
-      `}</style>
+    <div className="h-screen flex overflow-hidden">
       <Sidebar role={auth.role} username={auth.username} onLogout={handleLogout} />
       <main className="flex-1 h-screen overflow-y-auto p-6" style={{ backgroundColor: "var(--color-bg)", color: "var(--color-text)" }}>
         {/* The server refuses everything else until the password is changed, so load the pages after it. */}

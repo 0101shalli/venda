@@ -113,7 +113,7 @@ export default function RefundModal({ item, orderId, onClose, onRefunded }: Prop
             <button
               type="button"
               onClick={onClose}
-              className="rounded-full p-2 bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
+              className="rounded-full p-2 bg-slate-100 dark:bg-slate-800 text-slate-600 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
             >
               <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -123,7 +123,7 @@ export default function RefundModal({ item, orderId, onClose, onRefunded }: Prop
 
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 p-5">
             <div className="flex items-start justify-between gap-4">
-              <div className="text-xs text-slate-500 dark:text-slate-400 space-y-1">
+              <div className="text-xs text-slate-600 dark:text-slate-300 space-y-1">
                 <div className="text-lg font-bold text-slate-800 dark:text-slate-100">{t("credits.title")}</div>
                 <div>{t("credits.client")}: <span className="font-medium text-slate-700 dark:text-slate-300">{savedCredit.client_name}</span></div>
                 <div>{t("credits.address")}: <span className="font-medium text-slate-700 dark:text-slate-300">{savedCredit.client_address || "—"}</span></div>
@@ -131,7 +131,7 @@ export default function RefundModal({ item, orderId, onClose, onRefunded }: Prop
                 <div>{t("credits.expires")}: <span className="font-medium text-slate-700 dark:text-slate-300">{savedCredit.expiry_date?.split("T")[0] ?? "—"}</span></div>
               </div>
               <div className="text-right">
-                <div className="text-xs text-slate-400 dark:text-slate-500">{t("credits.value")}</div>
+                <div className="text-xs text-slate-600 dark:text-slate-300">{t("credits.value")}</div>
                 <div className="text-2xl font-bold text-slate-800 dark:text-slate-100">{formatPrice(savedCredit.amount)}</div>
               </div>
             </div>
@@ -145,7 +145,7 @@ export default function RefundModal({ item, orderId, onClose, onRefunded }: Prop
               <div className={`rounded-xl px-4 py-3 text-sm text-center border ${
                 printToast.startsWith("⚠️")
                   ? "bg-goldle-50 dark:bg-goldle-950/20 text-goldle-600 dark:text-goldle-400 border-goldle-200 dark:border-goldle-900"
-                  : "bg-green-50 dark:bg-green-950/20 text-green-600 dark:text-green-400 border-green-200 dark:border-green-900"
+                  : "bg-green-50 dark:bg-green-950/20 text-green-700 dark:text-green-400 border-green-200 dark:border-green-900"
               }`}>
                 {printToast.replace("⚠️ ", "")}
               </div>
@@ -153,14 +153,14 @@ export default function RefundModal({ item, orderId, onClose, onRefunded }: Prop
             <button
               type="button"
               onClick={handlePrint}
-              className="w-full rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-semibold py-3 transition-colors"
+              className="w-full rounded-2xl bg-sky-700 hover:bg-sky-800 text-white font-semibold py-3 transition-colors"
             >
               🖨️ {t("refund.printCreditCard")}
             </button>
             <button
               type="button"
               onClick={handleDone}
-              className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-medium py-3 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium py-3 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
             >
               {t("refund.done")}
             </button>
@@ -178,7 +178,7 @@ export default function RefundModal({ item, orderId, onClose, onRefunded }: Prop
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full p-2 bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
+            className="rounded-full p-2 bg-slate-100 dark:bg-slate-800 text-slate-600 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -190,33 +190,33 @@ export default function RefundModal({ item, orderId, onClose, onRefunded }: Prop
           <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-4 space-y-2">
             <div className="flex items-center justify-between gap-4">
               <div className="text-sm font-medium text-slate-800 dark:text-slate-100">{item.name}</div>
-              <div className="text-xs font-mono text-slate-500 dark:text-slate-400">{item.sku}</div>
+              <div className="text-xs font-mono text-slate-600 dark:text-slate-300">{item.sku}</div>
             </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">{t("refund.category")}: {item.category}</div>
+            <div className="text-xs text-slate-600 dark:text-slate-300">{t("refund.category")}: {item.category}</div>
             <div className="flex items-center justify-between text-sm">
-              <span className="text-slate-500 dark:text-slate-400">
+              <span className="text-slate-600 dark:text-slate-300">
                 {t("refund.unitPrice")} <span className="line-through">{formatPrice(item.unit_price)}</span>
                 {discount > 0 && (
-                  <span className="ml-2 rounded-full bg-emerald-100 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 text-xs px-2 py-0.5 font-semibold">
+                  <span className="ml-2 rounded-full bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 text-xs px-2 py-0.5 font-semibold">
                     {discount}% {t("refund.credit")}
                   </span>
                 )}
               </span>
               <span className="font-semibold text-slate-800 dark:text-slate-100">{formatPrice(unitCredit)}</span>
             </div>
-            <div className="flex items-center justify-between text-sm text-slate-500 dark:text-slate-400">
+            <div className="flex items-center justify-between text-sm text-slate-600 dark:text-slate-300">
               <span>{t("refund.quantitySold")}</span>
               <span className="font-medium text-slate-700 dark:text-slate-300">{item.quantity}</span>
             </div>
-            <div className="flex items-center justify-between text-sm text-slate-500 dark:text-slate-400">
+            <div className="flex items-center justify-between text-sm text-slate-600 dark:text-slate-300">
               <span>{t("refund.totalPrice")}</span>
               <span className="font-medium text-slate-700 dark:text-slate-300">{formatPrice(item.total_price)}</span>
             </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">{t("refund.expiryDate")}: {expiryDate}</div>
+            <div className="text-xs text-slate-600 dark:text-slate-300">{t("refund.expiryDate")}: {expiryDate}</div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">
               {t("refund.quantityToRefund")} (max {item.quantity})
             </label>
             <input
@@ -230,7 +230,7 @@ export default function RefundModal({ item, orderId, onClose, onRefunded }: Prop
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">
               {t("refund.clientName")} *
             </label>
             <input
@@ -238,13 +238,13 @@ export default function RefundModal({ item, orderId, onClose, onRefunded }: Prop
               value={clientName}
               onChange={(e) => setClientName(e.target.value)}
               placeholder={t("refund.clientNamePlaceholder")}
-              className="w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all"
+              className="w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 text-slate-800 dark:text-slate-100 placeholder-slate-500 dark:placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">
                 {t("refund.age")}
               </label>
               <input
@@ -254,11 +254,11 @@ export default function RefundModal({ item, orderId, onClose, onRefunded }: Prop
                 value={clientAge}
                 onChange={(e) => setClientAge(e.target.value)}
                 placeholder={t("refund.agePlaceholder")}
-                className="w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all"
+                className="w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 text-slate-800 dark:text-slate-100 placeholder-slate-500 dark:placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">
                 {t("refund.address")}
               </label>
               <input
@@ -266,24 +266,24 @@ export default function RefundModal({ item, orderId, onClose, onRefunded }: Prop
                 value={clientAddress}
                 onChange={(e) => setClientAddress(e.target.value)}
                 placeholder={t("refund.addressPlaceholder")}
-                className="w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all"
+                className="w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 text-slate-800 dark:text-slate-100 placeholder-slate-500 dark:placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all"
               />
             </div>
           </div>
 
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 p-4 flex items-center justify-between gap-4">
             <div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">{t("refund.totalCreditValue")}</div>
+              <div className="text-xs text-slate-600 dark:text-slate-300">{t("refund.totalCreditValue")}</div>
               <div className="text-lg font-bold text-slate-800 dark:text-slate-100">{formatPrice(creditAmount)}</div>
             </div>
             <div className="flex flex-col items-center gap-1">
               <CreditBarcode value={creditCode} />
-              <span className="text-[10px] text-slate-500 dark:text-slate-400">{t("refund.creditCode")}</span>
+              <span className="text-[10px] text-slate-600 dark:text-slate-300">{t("refund.creditCode")}</span>
             </div>
           </div>
 
           {error && (
-            <div className="rounded-xl bg-red-50 dark:bg-red-950/20 text-red-500 dark:text-red-400 text-sm px-4 py-3 text-center border border-red-200 dark:border-red-950">
+            <div className="rounded-xl bg-red-50 dark:bg-red-950/20 text-red-700 dark:text-red-400 text-sm px-4 py-3 text-center border border-red-200 dark:border-red-950">
               {error}
             </div>
           )}
@@ -292,7 +292,7 @@ export default function RefundModal({ item, orderId, onClose, onRefunded }: Prop
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 rounded-2xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-medium py-3 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              className="flex-1 rounded-2xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium py-3 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
             >
               {t("common.cancel")}
             </button>
@@ -300,7 +300,7 @@ export default function RefundModal({ item, orderId, onClose, onRefunded }: Prop
               type="button"
               onClick={handleProcess}
               disabled={submitting}
-              className="flex-1 rounded-2xl bg-sky-600 hover:bg-sky-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 transition-colors"
+              className="flex-1 rounded-2xl bg-sky-700 hover:bg-sky-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 transition-colors"
             >
               {submitting ? t("refund.processing") : t("refund.processRefund")}
             </button>

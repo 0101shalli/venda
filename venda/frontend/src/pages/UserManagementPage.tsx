@@ -269,13 +269,13 @@ export default function UserManagementPage() {
   const getRoleBadgeStyle = (role: string) => {
     switch (role) {
       case "admin":
-        return "bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400";
+        return "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400";
       case "manager1":
-        return "bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400";
+        return "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400";
       case "manager2":
         return "bg-violet-50 dark:bg-violet-950/40 text-violet-600 dark:text-violet-400";
       default:
-        return "bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400";
+        return "bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-400";
     }
   };
 
@@ -295,14 +295,14 @@ export default function UserManagementPage() {
       <div className="flex flex-wrap gap-4 items-center justify-between rounded-3xl bg-white dark:bg-slate-900 p-6 shadow-sm border border-slate-200 dark:border-slate-800">
         <div>
           <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("users.title")}</h2>
-          <p className="mt-1 text-slate-500 dark:text-slate-400">{t("users.subtitle")}</p>
+          <p className="mt-1 text-slate-600 dark:text-slate-300">{t("users.subtitle")}</p>
         </div>
         <div className="flex items-center gap-3">
           <button
             onClick={handleToggleAll}
             className={`rounded-xl px-4 py-2.5 text-sm font-semibold active:scale-95 transition-transform shadow-sm ${
               allNonAdminsDisabled
-                ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                ? "bg-emerald-700 text-white hover:bg-emerald-800"
                 : "bg-rose-600 text-white hover:bg-rose-700"
             }`}
           >
@@ -310,7 +310,7 @@ export default function UserManagementPage() {
           </button>
           <button
             onClick={openAddModal}
-            className="rounded-xl bg-indigo-600 dark:bg-sky-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 dark:hover:bg-sky-600 active:scale-95 transition-transform shadow-sm"
+            className="rounded-xl bg-indigo-600 dark:bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 dark:hover:bg-sky-800 active:scale-95 transition-transform shadow-sm"
           >
             {t("users.addNewUser")}
           </button>
@@ -322,13 +322,13 @@ export default function UserManagementPage() {
           <div className="h-10 w-10 animate-spin rounded-full border-4 border-slate-200 border-t-sky-500"></div>
         </div>
       ) : error ? (
-        <div className="rounded-2xl bg-red-50 dark:bg-red-950/20 p-6 text-red-500 dark:text-red-400 text-center border border-red-200 dark:border-red-950">
+        <div className="rounded-2xl bg-red-50 dark:bg-red-950/20 p-6 text-red-700 dark:text-red-400 text-center border border-red-200 dark:border-red-950">
           {t("users.error")}: {error}
         </div>
       ) : visibleUsers.length === 0 ? (
         <div className="rounded-3xl bg-white dark:bg-slate-900 p-12 text-center border border-slate-200 dark:border-slate-800">
           <div className="text-5xl mb-4">👥</div>
-          <p className="text-slate-500 dark:text-slate-400 text-lg font-medium">{t("users.noUsersFound")}</p>
+          <p className="text-slate-600 dark:text-slate-300 text-lg font-medium">{t("users.noUsersFound")}</p>
         </div>
       ) : (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
@@ -337,7 +337,7 @@ export default function UserManagementPage() {
               key={user.id}
               className={`group rounded-3xl bg-white dark:bg-slate-900 p-6 border shadow-sm hover:shadow-md transition-all flex flex-col justify-between ${
                 user.disabled
-                  ? "border-slate-300 dark:border-slate-700 opacity-60"
+                  ? "border-slate-300 dark:border-slate-700"
                   : "border-slate-200 dark:border-slate-800"
               }`}
             >
@@ -346,19 +346,19 @@ export default function UserManagementPage() {
                   {user.profile_image ? (
                     <img src={user.profile_image} className="h-14 w-14 rounded-full object-cover border-2 border-slate-100 dark:border-slate-800 shadow-sm" alt="avatar" />
                   ) : (
-                    <div className="h-14 w-14 rounded-full bg-gradient-to-br from-indigo-400 to-violet-500 dark:from-sky-400 dark:to-cyan-500 flex items-center justify-center text-white font-bold text-xl uppercase shadow-sm">
+                    <div className="h-14 w-14 rounded-full bg-gradient-to-br from-indigo-600 to-violet-600 dark:from-sky-700 dark:to-cyan-700 flex items-center justify-center text-white font-bold text-xl uppercase shadow-sm">
                       {user.full_name ? user.full_name[0] : user.username[0]}
                     </div>
                   )}
                   <div className="min-w-0">
                     <h4 className="font-bold text-slate-800 dark:text-slate-100 truncate">{user.full_name || user.username}</h4>
-                    <p className="text-xs text-slate-400 dark:text-slate-500">@{user.username}</p>
+                    <p className="text-xs text-slate-600 dark:text-slate-300">@{user.username}</p>
                     <div className="flex items-center gap-2 mt-1">
                       <span className={`inline-block text-[10px] uppercase font-bold tracking-wide rounded-full px-2.5 py-0.5 ${getRoleBadgeStyle(user.role)}`}>
                         {getRoleLabel(user.role)}
                       </span>
                       {user.disabled && (
-                        <span className="inline-block text-[10px] uppercase font-bold tracking-wide rounded-full px-2.5 py-0.5 bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400">
+                        <span className="inline-block text-[10px] uppercase font-bold tracking-wide rounded-full px-2.5 py-0.5 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
                           {t("users.disabled")}
                         </span>
                       )}
@@ -366,17 +366,17 @@ export default function UserManagementPage() {
                   </div>
                 </div>
 
-                <div className="space-y-2 text-sm text-slate-600 dark:text-slate-400 border-t border-slate-100 dark:border-slate-800/80 pt-3">
+                <div className="space-y-2 text-sm text-slate-700 dark:text-slate-300 border-t border-slate-100 dark:border-slate-800/80 pt-3">
                   <div className="flex items-center gap-2">
                     <span className="text-xs">✉️</span>
                     <span className="font-medium text-slate-700 dark:text-slate-300 truncate">{user.email || t("users.noEmail")}</span>
                   </div>
                   {user.bio && (
-                    <p className="text-xs italic text-slate-500 dark:text-slate-400 line-clamp-2">{user.bio}</p>
+                    <p className="text-xs italic text-slate-600 dark:text-slate-300 line-clamp-2">{user.bio}</p>
                   )}
 
                   {(user.social_twitter || user.social_facebook || user.social_linkedin || user.social_instagram) && (
-                    <div className="flex gap-3 pt-1 text-xs text-slate-400">
+                    <div className="flex gap-3 pt-1 text-xs text-slate-600">
                       {user.social_twitter && (
                         <a href={user.social_twitter} target="_blank" rel="noreferrer" className="hover:text-sky-500 transition-colors" title="Twitter">🐦</a>
                       )}
@@ -403,7 +403,7 @@ export default function UserManagementPage() {
                 </button>
                 <button
                   onClick={() => openResetPasswordModal(user)}
-                  className="px-3 py-2 text-xs font-semibold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/20 hover:bg-amber-100 dark:hover:bg-amber-950/40 rounded-xl active:scale-95 transition-all"
+                  className="px-3 py-2 text-xs font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/20 hover:bg-amber-100 dark:hover:bg-amber-950/40 rounded-xl active:scale-95 transition-all"
                   title={t("users.resetPwTitle")}
                 >
                   🔑
@@ -413,8 +413,8 @@ export default function UserManagementPage() {
                     onClick={() => handleToggleDisable(user)}
                     className={`px-3 py-2 text-xs font-semibold rounded-xl active:scale-95 transition-all whitespace-nowrap ${
                       user.disabled
-                        ? "text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/20 hover:bg-emerald-100 dark:hover:bg-emerald-950/40"
-                        : "text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/20 hover:bg-rose-100 dark:hover:bg-rose-950/40"
+                        ? "text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/20 hover:bg-emerald-100 dark:hover:bg-emerald-950/40"
+                        : "text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/20 hover:bg-rose-100 dark:hover:bg-rose-950/40"
                     }`}
                     title={user.disabled ? t("users.enableUser") : t("users.disableUser")}
                   >
@@ -424,7 +424,7 @@ export default function UserManagementPage() {
                 {isAdmin && (
                   <button
                     onClick={() => handleDelete(user.id)}
-                    className="px-3 py-2 text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/20 hover:bg-rose-100 dark:hover:bg-rose-950/40 rounded-xl active:scale-95 transition-all"
+                    className="px-3 py-2 text-xs font-semibold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/20 hover:bg-rose-100 dark:hover:bg-rose-950/40 rounded-xl active:scale-95 transition-all"
                     title={t("users.deleteUser")}
                   >
                     🗑️
@@ -445,7 +445,7 @@ export default function UserManagementPage() {
               <h3 className="text-xl font-bold text-slate-900 dark:text-white">
                 {editingUser ? t("users.editProfile") : t("users.createUser")}
               </h3>
-              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
+              <button onClick={() => setIsModalOpen(false)} className="text-slate-600 hover:text-slate-700 dark:hover:text-slate-300">
                 <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
               </button>
             </div>
@@ -455,11 +455,11 @@ export default function UserManagementPage() {
                 {formData.profile_image ? (
                   <img src={formData.profile_image} className="h-20 w-20 rounded-full object-cover border-2 border-slate-200 dark:border-slate-700 shadow-sm" alt="avatar" />
                 ) : (
-                  <div className="h-20 w-20 rounded-full bg-gradient-to-br from-indigo-400 to-violet-500 dark:from-sky-400 dark:to-cyan-500 flex items-center justify-center text-white text-3xl shadow-sm">
+                  <div className="h-20 w-20 rounded-full bg-gradient-to-br from-indigo-600 to-violet-600 dark:from-sky-700 dark:to-cyan-700 flex items-center justify-center text-white text-3xl shadow-sm">
                     👤
                   </div>
                 )}
-                <label className="cursor-pointer text-xs text-sky-600 dark:text-sky-400 font-semibold hover:underline">
+                <label className="cursor-pointer text-xs text-sky-700 dark:text-sky-400 font-semibold hover:underline">
                   {t("users.uploadPhoto")}
                   <input type="file" accept="image/*" className="hidden" onChange={handleImageChange} />
                 </label>
@@ -467,30 +467,30 @@ export default function UserManagementPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">{t("users.username")} *</label>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">{t("users.username")} *</label>
                   <input
                     type="text"
                     required
                     value={formData.username}
                     onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-                    className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
+                    className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
                     disabled={!!editingUser}
                   />
                 </div>
                 {!editingUser && (
                   <div>
-                    <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">{t("users.password")} *</label>
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">{t("users.password")} *</label>
                     <input
                       type="password"
                       required
                       value={formData.password}
                       onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                      className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
+                      className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
                     />
                   </div>
                 )}
                 <div>
-                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">{t("users.role")}</label>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">{t("users.role")}</label>
                   <select
                     value={formData.role}
                     onChange={(e) => setFormData({ ...formData, role: e.target.value })}
@@ -504,7 +504,7 @@ export default function UserManagementPage() {
                 </div>
                 {!editingUser && formData.role === "manager1" && (
                   <div>
-                    <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">{t("users.systemCurrency")}</label>
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">{t("users.systemCurrency")}</label>
                     <select
                       value={currencyOnCreate}
                       onChange={(e) => setCurrencyOnCreate(e.target.value)}
@@ -521,76 +521,76 @@ export default function UserManagementPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">{t("users.fullName")}</label>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">{t("users.fullName")}</label>
                 <input
                   type="text"
                   value={formData.full_name}
                   onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
-                  className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
+                  className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">{t("users.email")}</label>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">{t("users.email")}</label>
                 <input
                   type="email"
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
+                  className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">{t("users.biography")}</label>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">{t("users.biography")}</label>
                 <textarea
                   value={formData.bio}
                   onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
                   rows={2}
-                  className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none resize-none"
+                  className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none resize-none"
                 />
               </div>
 
               <div>
-                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-2">{t("users.socialProfiles")}</p>
+                <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-2">{t("users.socialProfiles")}</p>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[10px] text-slate-400 uppercase mb-0.5">{t("users.twitter")}</label>
+                    <label className="block text-[10px] text-slate-600 uppercase mb-0.5">{t("users.twitter")}</label>
                     <input
                       type="text"
                       value={formData.social_twitter}
                       placeholder="https://twitter.com/..."
                       onChange={(e) => setFormData({ ...formData, social_twitter: e.target.value })}
-                      className="block w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white placeholder-slate-300 dark:placeholder-slate-600 outline-none focus:ring-1 focus:ring-sky-500"
+                      className="block w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 outline-none focus:ring-1 focus:ring-sky-500"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] text-slate-400 uppercase mb-0.5">{t("users.facebook")}</label>
+                    <label className="block text-[10px] text-slate-600 uppercase mb-0.5">{t("users.facebook")}</label>
                     <input
                       type="text"
                       value={formData.social_facebook}
                       placeholder="https://facebook.com/..."
                       onChange={(e) => setFormData({ ...formData, social_facebook: e.target.value })}
-                      className="block w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white placeholder-slate-300 dark:placeholder-slate-600 outline-none focus:ring-1 focus:ring-sky-500"
+                      className="block w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 outline-none focus:ring-1 focus:ring-sky-500"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] text-slate-400 uppercase mb-0.5">{t("users.linkedin")}</label>
+                    <label className="block text-[10px] text-slate-600 uppercase mb-0.5">{t("users.linkedin")}</label>
                     <input
                       type="text"
                       value={formData.social_linkedin}
                       placeholder="https://linkedin.com/in/..."
                       onChange={(e) => setFormData({ ...formData, social_linkedin: e.target.value })}
-                      className="block w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white placeholder-slate-300 dark:placeholder-slate-600 outline-none focus:ring-1 focus:ring-sky-500"
+                      className="block w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 outline-none focus:ring-1 focus:ring-sky-500"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] text-slate-400 uppercase mb-0.5">{t("users.instagram")}</label>
+                    <label className="block text-[10px] text-slate-600 uppercase mb-0.5">{t("users.instagram")}</label>
                     <input
                       type="text"
                       value={formData.social_instagram}
                       placeholder="https://instagram.com/..."
                       onChange={(e) => setFormData({ ...formData, social_instagram: e.target.value })}
-                      className="block w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white placeholder-slate-300 dark:placeholder-slate-600 outline-none focus:ring-1 focus:ring-sky-500"
+                      className="block w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 outline-none focus:ring-1 focus:ring-sky-500"
                     />
                   </div>
                 </div>
@@ -600,7 +600,7 @@ export default function UserManagementPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex-1 rounded-xl bg-indigo-600 dark:bg-sky-500 py-3 text-sm font-semibold text-white hover:bg-indigo-700 dark:hover:bg-sky-600 active:scale-95 transition-transform disabled:opacity-50"
+                  className="flex-1 rounded-xl bg-indigo-600 dark:bg-sky-700 py-3 text-sm font-semibold text-white hover:bg-indigo-700 dark:hover:bg-sky-800 active:scale-95 transition-transform disabled:opacity-50"
                 >
                   {saving ? t("users.saving") : t("users.saveChanges")}
                 </button>
@@ -623,18 +623,18 @@ export default function UserManagementPage() {
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setPasswordResetOpen(false)} />
           <div className="relative w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl shadow-2xl p-6 border border-slate-200 dark:border-slate-800">
             <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-4">
-              {t("users.resetPwFor")} <span className="text-sky-500">@{resettingUser?.username}</span>
+              {t("users.resetPwFor")} <span className="text-sky-700 dark:text-sky-400">@{resettingUser?.username}</span>
             </h3>
 
             <form onSubmit={handlePasswordReset} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">{t("users.newPassword")}</label>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">{t("users.newPassword")}</label>
                 <input
                   type="password"
                   required
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
+                  className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
                   placeholder={t("users.enterNewPw")}
                 />
               </div>
@@ -643,7 +643,7 @@ export default function UserManagementPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex-1 rounded-xl bg-amber-500 dark:bg-amber-600 py-2.5 text-sm font-semibold text-white hover:bg-amber-600 dark:hover:bg-amber-700 active:scale-95 transition-transform disabled:opacity-50"
+                  className="flex-1 rounded-xl bg-amber-700 dark:bg-amber-700 py-2.5 text-sm font-semibold text-white hover:bg-amber-800 dark:hover:bg-amber-800 active:scale-95 transition-transform disabled:opacity-50"
                 >
                   {saving ? t("users.resetting") : t("users.resetPwBtn")}
                 </button>
@@ -790,11 +790,11 @@ function TimeTracking({ users }: { users: User[] }) {
   return (
     <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm">
       <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-1">{t("users.timeTracking")}</h2>
-      <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">{t("users.timeTrackingDesc")}</p>
+      <p className="text-sm text-slate-600 dark:text-slate-300 mb-6">{t("users.timeTrackingDesc")}</p>
 
       <div className="flex flex-wrap gap-4 items-end mb-6">
         <div className="flex-1 min-w-[250px]">
-          <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">{t("users.selectUser")}</label>
+          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">{t("users.selectUser")}</label>
           <select
             value={selectedUserId}
             onChange={handleUserChange}
@@ -811,7 +811,7 @@ function TimeTracking({ users }: { users: User[] }) {
         {sessions.length > 0 && (
           <button
             onClick={handlePrintPDF}
-            className="rounded-xl bg-indigo-600 dark:bg-sky-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 dark:hover:bg-sky-600 active:scale-95 transition-transform shadow-sm"
+            className="rounded-xl bg-indigo-600 dark:bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 dark:hover:bg-sky-800 active:scale-95 transition-transform shadow-sm"
           >
             {t("users.downloadPdf")}
           </button>
@@ -823,11 +823,11 @@ function TimeTracking({ users }: { users: User[] }) {
           <div className="h-8 w-8 animate-spin rounded-full border-3 border-slate-200 border-t-sky-500"></div>
         </div>
       ) : selectedUserId === "" ? (
-        <p className="text-sm text-slate-400 dark:text-slate-500 text-center py-8">
+        <p className="text-sm text-slate-600 dark:text-slate-300 text-center py-8">
           {t("users.selectUserToSessions")}
         </p>
       ) : sessions.length === 0 ? (
-        <p className="text-sm text-slate-400 dark:text-slate-500 text-center py-8">
+        <p className="text-sm text-slate-600 dark:text-slate-300 text-center py-8">
           {t("users.noSessions")}
         </p>
       ) : (
@@ -835,7 +835,7 @@ function TimeTracking({ users }: { users: User[] }) {
           <div className="overflow-x-auto">
             <table className="w-full text-left">
               <thead className="border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
-                <tr className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <tr className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                   <th className="px-4 py-3">#</th>
                   <th className="px-4 py-3">{t("users.loginTime")}</th>
                   <th className="px-4 py-3">{t("users.logoutTime")}</th>
@@ -874,13 +874,13 @@ interface ActivityRecord {
 }
 
 const ACTION_STYLES: Record<string, string> = {
-  LOGIN: "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400",
-  LOGOUT: "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400",
-  LOGIN_FAILED: "bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400",
-  CREATE_SALE: "bg-sky-50 dark:bg-sky-950/30 text-sky-600 dark:text-sky-400",
-  RESET_DB: "bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400",
-  DELETE_USER: "bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400",
-  DELETE_PRODUCT: "bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400",
+  LOGIN: "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400",
+  LOGOUT: "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300",
+  LOGIN_FAILED: "bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400",
+  CREATE_SALE: "bg-sky-50 dark:bg-sky-950/30 text-sky-700 dark:text-sky-400",
+  RESET_DB: "bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400",
+  DELETE_USER: "bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400",
+  DELETE_PRODUCT: "bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400",
 };
 
 function getActionLabel(action: string, t: (key: string) => string): string {
@@ -993,12 +993,12 @@ function ActivityLog({ users }: { users: User[] }) {
           {exporting ? t("users.generating") : t("users.exportPdf")}
         </button>
       </div>
-      <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">{t("users.activityLogDesc")}</p>
+      <p className="text-sm text-slate-600 dark:text-slate-300 mb-6">{t("users.activityLogDesc")}</p>
 
       {/* Filter form */}
       <div className="flex flex-wrap gap-4 items-end mb-6 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
         <div className="flex-1 min-w-[200px]">
-          <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">{t("users.userLabel")}</label>
+          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">{t("users.userLabel")}</label>
           <select
             value={selectedUserId}
             onChange={(e) => setSelectedUserId(e.target.value === "" ? "" : Number(e.target.value))}
@@ -1013,7 +1013,7 @@ function ActivityLog({ users }: { users: User[] }) {
           </select>
         </div>
         <div className="flex-1 min-w-[200px]">
-          <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">{t("users.timeRange")}</label>
+          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">{t("users.timeRange")}</label>
           <select
             value={duration}
             onChange={(e) => setDuration(e.target.value)}
@@ -1033,14 +1033,14 @@ function ActivityLog({ users }: { users: User[] }) {
           <div className="h-8 w-8 animate-spin rounded-full border-3 border-slate-200 border-t-sky-500"></div>
         </div>
       ) : error ? (
-        <p className="text-sm text-rose-500 dark:text-rose-400 text-center py-8">{t("users.error")}: {error}</p>
+        <p className="text-sm text-rose-700 dark:text-rose-400 text-center py-8">{t("users.error")}: {error}</p>
       ) : logs.length === 0 ? (
-        <p className="text-sm text-slate-400 dark:text-slate-500 text-center py-8">{t("users.noActivity")}</p>
+        <p className="text-sm text-slate-600 dark:text-slate-300 text-center py-8">{t("users.noActivity")}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left">
             <thead className="border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
-              <tr className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <tr className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                 <th className="px-4 py-3">{t("users.time")}</th>
                 <th className="px-4 py-3">{t("users.userLabel")}</th>
                 <th className="px-4 py-3">{t("users.actionLabel")}</th>
@@ -1050,14 +1050,14 @@ function ActivityLog({ users }: { users: User[] }) {
             <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
               {logs.map((log) => (
                 <tr key={log.id} className="text-sm text-slate-700 dark:text-slate-300">
-                  <td className="px-4 py-3 whitespace-nowrap text-slate-500 dark:text-slate-400">{formatDT(log.timestamp)}</td>
+                  <td className="px-4 py-3 whitespace-nowrap text-slate-600 dark:text-slate-300">{formatDT(log.timestamp)}</td>
                   <td className="px-4 py-3 whitespace-nowrap font-medium">@{log.username || t("users.unknown")}</td>
                   <td className="px-4 py-3 whitespace-nowrap">
-                    <span className={`inline-block text-[10px] uppercase font-bold tracking-wide rounded-full px-2.5 py-0.5 ${ACTION_STYLES[log.action] || "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400"}`}>
+                    <span className={`inline-block text-[10px] uppercase font-bold tracking-wide rounded-full px-2.5 py-0.5 ${ACTION_STYLES[log.action] || "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"}`}>
                       {getActionLabel(log.action, t)}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{log.details || ""}</td>
+                  <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{log.details || ""}</td>
                 </tr>
               ))}
             </tbody>

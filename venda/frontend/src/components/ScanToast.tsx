@@ -22,7 +22,7 @@ export default function ScanToast({ message, type, onDismiss, duration = 3000 }:
         className={`flex items-center gap-3 rounded-2xl border px-4 py-3 shadow-xl animate-[fadeUp_0.25s_ease-out] ${
           type === "success"
             ? "border-emerald-300 bg-white text-emerald-700 dark:border-emerald-800 dark:bg-slate-800 dark:text-emerald-400"
-            : "border-rose-300 bg-white text-rose-600 dark:border-rose-800 dark:bg-slate-800 dark:text-rose-400"
+            : "border-rose-300 bg-white text-rose-700 dark:border-rose-800 dark:bg-slate-800 dark:text-rose-400"
         }`}
       >
         <span className="text-lg">{type === "success" ? "✅" : "❌"}</span>
@@ -30,7 +30,7 @@ export default function ScanToast({ message, type, onDismiss, duration = 3000 }:
         <button
           type="button"
           onClick={onDismiss}
-          className="flex-shrink-0 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+          className="flex-shrink-0 text-slate-600 hover:text-slate-700 dark:hover:text-slate-300"
           aria-label={t("scantoast.dismiss")}
         >
           <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">

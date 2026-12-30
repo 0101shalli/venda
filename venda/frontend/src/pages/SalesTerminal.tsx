@@ -187,7 +187,7 @@ function SearchBar({ onSelect }: { onSelect: (p: ProductInfo) => void }) {
   return (
     <div ref={wrapperRef} className="relative">
       <div className="relative flex items-center">
-        <svg className="absolute left-3.5 h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        <svg className="absolute left-3.5 h-4 w-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M16.5 10.5a6 6 0 11-12 0 6 6 0 0112 0z" />
         </svg>
         <input
@@ -221,7 +221,7 @@ function SearchBar({ onSelect }: { onSelect: (p: ProductInfo) => void }) {
             >
               <div>
                 <p className="text-sm font-semibold text-slate-800 dark:text-white">{p.name}</p>
-                <p className="text-xs text-slate-400 dark:text-slate-500">{p.barcode}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300">{p.barcode}</p>
               </div>
               <span className="ml-4 font-bold text-indigo-700 dark:text-sky-400">{formatPrice(p.selling_price)}</span>
             </button>
@@ -230,8 +230,8 @@ function SearchBar({ onSelect }: { onSelect: (p: ProductInfo) => void }) {
       )}
 
       {open && results.length === 0 && !loading && query.trim() && (
-        <div className="absolute z-50 mt-1 w-full rounded-2xl border border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3 text-sm text-slate-400 dark:text-slate-500 shadow-xl">
-          {t("sales.noproductsfor")} "<span className="font-medium text-slate-600 dark:text-slate-400">{query}</span>"
+        <div className="absolute z-50 mt-1 w-full rounded-2xl border border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3 text-sm text-slate-600 dark:text-slate-300 shadow-xl">
+          {t("sales.noproductsfor")} "<span className="font-medium text-slate-700 dark:text-slate-300">{query}</span>"
         </div>
       )}
     </div>
@@ -309,23 +309,23 @@ function BargainModal({
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
       <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-2xl shadow-xl p-6">
         <h2 className="text-lg font-semibold text-slate-900 dark:text-white">{t("sales.bargain")}</h2>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+        <p className="text-sm text-slate-600 dark:text-slate-300 mt-0.5">
           {item.name} · {t("sales.barcode")} {item.barcode}
         </p>
 
         <div className={`mt-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-4 gap-3 text-center grid ${isManager ? "grid-cols-3" : "grid-cols-2"}`}>
           <div>
-            <p className="text-xs uppercase tracking-wide text-slate-400">{t("sales.sellingprice")}</p>
+            <p className="text-xs uppercase tracking-wide text-slate-600">{t("sales.sellingprice")}</p>
             <p className="mt-1 font-bold text-slate-800 dark:text-white">{formatPrice(item.selling_price)}</p>
           </div>
           {isManager && (
             <div>
-              <p className="text-xs uppercase tracking-wide text-slate-400">{t("sales.costprice")}</p>
+              <p className="text-xs uppercase tracking-wide text-slate-600">{t("sales.costprice")}</p>
               <p className="mt-1 font-bold text-slate-800 dark:text-white">{formatPrice(item.cost_price)}</p>
             </div>
           )}
           <div>
-            <p className="text-xs uppercase tracking-wide text-slate-400">{t("sales.minselling")}</p>
+            <p className="text-xs uppercase tracking-wide text-slate-600">{t("sales.minselling")}</p>
             <p className="mt-1 font-bold text-slate-800 dark:text-white">
               {minSelling != null ? formatPrice(minSelling) : "—"}
             </p>
@@ -339,8 +339,8 @@ function BargainModal({
             onClick={() => setMode("auto")}
             className={`flex-1 rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
               mode === "auto"
-                ? "bg-indigo-600 text-white dark:bg-sky-500"
-                : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                ? "bg-indigo-600 text-white dark:bg-sky-700"
+                : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
             }`}
           >
             {t("sales.automatic")}
@@ -351,8 +351,8 @@ function BargainModal({
               onClick={() => setMode("manual")}
               className={`flex-1 rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
                 mode === "manual"
-                  ? "bg-indigo-600 text-white dark:bg-sky-500"
-                  : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                  ? "bg-indigo-600 text-white dark:bg-sky-700"
+                  : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
               }`}
             >
               {t("sales.manual")}
@@ -365,7 +365,7 @@ function BargainModal({
             <div className="flex items-center justify-between gap-3">
               <p className="text-sm font-medium text-slate-700 dark:text-slate-300">{t("sales.bargainedprice")}</p>
               <div className="flex items-center gap-2">
-                <span className="text-sm font-medium text-slate-400 dark:text-slate-500">{currencySymbol}</span>
+                <span className="text-sm font-medium text-slate-600 dark:text-slate-300">{currencySymbol}</span>
                 <input
                   type="number"
                   step="0.01"
@@ -379,7 +379,7 @@ function BargainModal({
                 />
               </div>
             </div>
-            <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
               {isManager
                 ? `${t("sales.floor")} ${formatPrice(effectiveAutoFloor)} (${t("sales.costplus15")}) · ${t("sales.reducedby")} ${formatPrice(autoReduction)}`
                 : `${t("sales.floor")} ${formatPrice(effectiveAutoFloor)} · ${t("sales.reducedby")} ${formatPrice(autoReduction)}`}
@@ -395,7 +395,7 @@ function BargainModal({
               className="mt-4 w-full accent-indigo-600 dark:accent-sky-500"
             />
 {effectiveAutoFloor >= item.selling_price && (
-              <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
+              <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
                 {t("sales.autoimpossible")}
               </p>
             )}
@@ -407,7 +407,7 @@ function BargainModal({
                 {t("sales.sellingforcustomer")}
               </label>
               <div className="flex items-center gap-2">
-                <span className="text-sm font-medium text-slate-400 dark:text-slate-500">{currencySymbol}</span>
+                <span className="text-sm font-medium text-slate-600 dark:text-slate-300">{currencySymbol}</span>
                 <input
                   type="number"
                   step="0.01"
@@ -429,11 +429,11 @@ function BargainModal({
               onChange={(e) => handleManualPriceChange(parseFloat(e.target.value))}
               className="mt-3 w-full accent-indigo-600 dark:accent-sky-500"
             />
-            <div className="mt-1 flex justify-between text-xs text-slate-400 dark:text-slate-500">
+            <div className="mt-1 flex justify-between text-xs text-slate-600 dark:text-slate-300">
               <span>{formatPrice(manualMin)}</span>
               <span>{formatPrice(manualMax)}</span>
             </div>
-            <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
               {t("sales.cannotbelow")} {formatPrice(manualMin)} ({t("sales.costprice")}) {t("sales.orabove")} {formatPrice(manualMax)}.
             </p>
 
@@ -451,7 +451,7 @@ function BargainModal({
                         className={`rounded-lg border px-3 py-2 text-sm font-medium transition-all active:scale-95 ${
                           selected
                             ? "border-indigo-500 bg-indigo-50 text-indigo-700 dark:border-sky-500 dark:bg-sky-900/30 dark:text-sky-400"
-                            : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                            : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300"
                         }`}
                       >
                         -{formatPrice(step)}
@@ -473,7 +473,7 @@ function BargainModal({
         )}
 
         {error && (
-          <p className="mt-4 rounded-xl bg-rose-50 dark:bg-rose-900/20 px-4 py-2.5 text-sm font-medium text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900">
+          <p className="mt-4 rounded-xl bg-rose-50 dark:bg-rose-900/20 px-4 py-2.5 text-sm font-medium text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900">
             {error}
           </p>
         )}
@@ -489,7 +489,7 @@ function BargainModal({
           <button
             type="button"
             onClick={handleApply}
-            className="rounded-xl bg-indigo-600 dark:bg-sky-500 px-6 py-2.5 text-sm font-bold text-white hover:bg-indigo-700 dark:hover:bg-sky-600 active:scale-95 transition-transform"
+            className="rounded-xl bg-indigo-600 dark:bg-sky-700 px-6 py-2.5 text-sm font-bold text-white hover:bg-indigo-700 dark:hover:bg-sky-800 active:scale-95 transition-transform"
           >
             {t("sales.ok")}
           </button>
@@ -524,21 +524,21 @@ function CartRow({
         <div className="flex items-center gap-2">
           <p className="truncate text-sm font-semibold text-slate-800 dark:text-white">{item.name}</p>
           {showBulk && (
-            <span className="shrink-0 rounded-md bg-sky-100 dark:bg-sky-950/50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-sky-600 dark:text-sky-400">
+            <span className="shrink-0 rounded-md bg-sky-100 dark:bg-sky-950/50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-sky-700 dark:text-sky-400">
               {t("sales.bulk")} {packs}×
             </span>
           )}
         </div>
-        <p className="text-xs text-slate-400 dark:text-slate-500">
+        <p className="text-xs text-slate-600 dark:text-slate-300">
           {item.bargainPrice != null ? (
             <>
               <span className="line-through">{formatPrice(item.selling_price)}</span>{" "}
-              <span className="font-bold text-emerald-600 dark:text-emerald-400">{formatPrice(unitPrice)} {t("sales.each")}</span>
+              <span className="font-bold text-emerald-700 dark:text-emerald-400">{formatPrice(unitPrice)} {t("sales.each")}</span>
             </>
           ) : showBulk ? (
             <>
               <span className="line-through">{formatPrice(item.selling_price * item.quantity)}</span>{" "}
-              <span className="font-bold text-sky-600 dark:text-sky-400">
+              <span className="font-bold text-sky-700 dark:text-sky-400">
                 {formatPrice(item.bulk_price ?? 0)} × {packs} {packs > 1 ? t("sales.packs") : t("sales.pack")}
               </span>
             </>
@@ -553,7 +553,7 @@ function CartRow({
           id={`qty-down-${item.id}`}
           type="button"
           onClick={() => onQtyChange(item.id, item.quantity - 1)}
-          className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition-transform"
+          className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition-transform"
           aria-label={t("sales.decreaseqty")}
         >
           <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -565,7 +565,7 @@ function CartRow({
           id={`qty-up-${item.id}`}
           type="button"
           onClick={() => onQtyChange(item.id, item.quantity + 1)}
-          className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition-transform"
+          className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition-transform"
           aria-label={t("sales.increaseqty")}
         >
           <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -581,7 +581,7 @@ function CartRow({
           id={`bargain-${item.id}`}
           type="button"
           onClick={() => onBargain(item)}
-          className="flex h-7 items-center gap-1 rounded-xl bg-amber-50 dark:bg-amber-900/20 px-2 text-xs font-bold text-amber-600 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/30 transition-colors"
+          className="flex h-7 items-center gap-1 rounded-xl bg-amber-50 dark:bg-amber-900/20 px-2 text-xs font-bold text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/30 transition-colors"
           title={t("sales.bargaintitle")}
         >
           {item.bargainPrice != null ? "🔄" : "🪙"}
@@ -592,7 +592,7 @@ function CartRow({
         id={`remove-${item.id}`}
         type="button"
         onClick={() => onRemove(item.id)}
-        className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-xl text-slate-300 dark:text-slate-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 hover:text-rose-500 transition-colors"
+        className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:bg-rose-50 dark:hover:bg-rose-900/20 hover:text-rose-600 transition-colors"
         aria-label={t("sales.removeitem")}
       >
         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -797,7 +797,7 @@ function BorrowCardModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full p-2 bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
+            className="rounded-full p-2 bg-slate-100 dark:bg-slate-800 text-slate-600 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -806,12 +806,12 @@ function BorrowCardModal({
         </div>
 
         {error && (
-          <div className="mb-4 rounded-xl bg-red-50 dark:bg-red-950/20 p-3 text-sm text-red-600 dark:text-red-400 border border-red-200 dark:border-red-950">
+          <div className="mb-4 rounded-xl bg-red-50 dark:bg-red-950/20 p-3 text-sm text-red-700 dark:text-red-400 border border-red-200 dark:border-red-950">
             {error}
           </div>
         )}
         {success && (
-          <div className="mb-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/20 p-3 text-sm text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-950">
+          <div className="mb-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/20 p-3 text-sm text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-950">
             {success}
           </div>
         )}
@@ -823,14 +823,14 @@ function BorrowCardModal({
             <div className="mt-1 flex items-center justify-between rounded-xl border border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950/20 px-4 py-2.5">
               <div>
                 <p className="text-sm font-bold text-slate-800 dark:text-white">{selectedAccount.full_name}</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-600 dark:text-slate-300">
                   {selectedAccount.government_id_number || "—"} · {selectedAccount.barcode}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedAccount(null)}
-                className="text-xs font-semibold text-sky-600 dark:text-sky-400 hover:underline"
+                className="text-xs font-semibold text-sky-700 dark:text-sky-400 hover:underline"
               >
                 {t("sales.change")}
               </button>
@@ -860,7 +860,7 @@ function BorrowCardModal({
                     >
                       <div>
                         <p className="text-sm font-semibold text-slate-800 dark:text-white">{acc.full_name}</p>
-                        <p className="text-xs text-slate-400 dark:text-slate-500">
+                        <p className="text-xs text-slate-600 dark:text-slate-300">
                           {acc.government_id_number || "—"} · {acc.barcode}
                         </p>
                       </div>
@@ -887,7 +887,7 @@ function BorrowCardModal({
                 className={`rounded-xl border-2 px-4 py-3 text-sm font-semibold transition-colors ${
                   borrowType === opt.value
                     ? "border-sky-500 bg-sky-50 dark:bg-sky-950/20 text-sky-700 dark:text-sky-400"
-                    : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400"
+                    : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300"
                 }`}
               >
                 {opt.label}
@@ -938,7 +938,7 @@ function BorrowCardModal({
                 className={`rounded-xl border-2 px-4 py-2 text-sm font-semibold transition-colors ${
                   downpaymentPct === pct
                     ? "border-sky-500 bg-sky-50 dark:bg-sky-950/20 text-sky-700 dark:text-sky-400"
-                    : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400"
+                    : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300"
                 }`}
               >
                 {pct}%
@@ -946,11 +946,11 @@ function BorrowCardModal({
             ))}
           </div>
           <div className="mt-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 px-4 py-3 flex justify-between text-sm">
-            <span className="text-slate-500 dark:text-slate-400">{t("sales.calculateddownpayment")} ({downpaymentPct}%) — {t("sales.deductedatcreation")}</span>
+            <span className="text-slate-600 dark:text-slate-300">{t("sales.calculateddownpayment")} ({downpaymentPct}%) — {t("sales.deductedatcreation")}</span>
             <span className="font-bold text-slate-800 dark:text-white">{formatPrice(downpaymentAmount)}</span>
           </div>
           <div className="mt-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/20 border border-indigo-200 dark:border-indigo-900 px-4 py-3 flex justify-between text-sm">
-            <span className="text-slate-500 dark:text-slate-400">{t("sales.amountdue")} ({t("sales.balance")})</span>
+            <span className="text-slate-600 dark:text-slate-300">{t("sales.amountdue")} ({t("sales.balance")})</span>
             <span className="font-bold text-indigo-700 dark:text-sky-400">{formatPrice(total - downpaymentAmount)}</span>
           </div>
         </div>
@@ -981,7 +981,7 @@ function BorrowCardModal({
           </div>
           {installmentInterval !== "none" && (
             <div className="flex items-center gap-3">
-              <label className="text-xs text-slate-500 dark:text-slate-400">{t("sales.every")}</label>
+              <label className="text-xs text-slate-600 dark:text-slate-300">{t("sales.every")}</label>
               <input
                 type="number"
                 min={1}
@@ -989,7 +989,7 @@ function BorrowCardModal({
                 onChange={(e) => setInstallmentValue(Math.max(1, parseInt(e.target.value) || 1))}
                 className="block w-32 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none"
               />
-              <label className="text-xs text-slate-500 dark:text-slate-400">{installmentInterval}</label>
+              <label className="text-xs text-slate-600 dark:text-slate-300">{installmentInterval}</label>
             </div>
           )}
         </div>
@@ -1011,7 +1011,7 @@ function BorrowCardModal({
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">{t("sales.items")} ({items.length})</label>
           <div className="max-h-52 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 divide-y divide-slate-100 dark:divide-slate-800">
             {items.length === 0 ? (
-              <div className="px-4 py-6 text-center text-sm text-slate-400 dark:text-slate-500">{t("sales.noitemsborrow")}</div>
+              <div className="px-4 py-6 text-center text-sm text-slate-600 dark:text-slate-300">{t("sales.noitemsborrow")}</div>
             ) : (
               items.map((li) => {
                 const item = cart.find((c) => c.id === li.id);
@@ -1021,7 +1021,7 @@ function BorrowCardModal({
                   <div key={li.id} className="flex items-center justify-between gap-2 px-4 py-2.5">
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-slate-800 dark:text-white">{item.name}</p>
-                      <p className="text-xs text-slate-400">{formatPrice(cartUnitPrice(item))} {t("sales.each")}</p>
+                      <p className="text-xs text-slate-600">{formatPrice(cartUnitPrice(item))} {t("sales.each")}</p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <div className="flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700">
@@ -1034,7 +1034,7 @@ function BorrowCardModal({
                               )
                             )
                           }
-                          className="px-2 py-1 text-slate-500 hover:text-slate-800 dark:hover:text-white"
+                          className="px-2 py-1 text-slate-600 hover:text-slate-800 dark:hover:text-white"
                         >
                           −
                         </button>
@@ -1048,7 +1048,7 @@ function BorrowCardModal({
                               )
                             )
                           }
-                          className="px-2 py-1 text-slate-500 hover:text-slate-800 dark:hover:text-white"
+                          className="px-2 py-1 text-slate-600 hover:text-slate-800 dark:hover:text-white"
                         >
                           +
                         </button>
@@ -1057,7 +1057,7 @@ function BorrowCardModal({
                       <button
                         type="button"
                         onClick={() => setItems((prev) => prev.filter((rv) => rv.id !== li.id))}
-                        className="rounded-full px-2 py-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
+                        className="rounded-full px-2 py-1 text-slate-600 hover:text-rose-600 dark:hover:text-rose-400"
                         title={t("sales.removeitem")}
                       >
                         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1075,7 +1075,7 @@ function BorrowCardModal({
             <span>{formatPrice(total)}</span>
           </div>
           {maxLendingExceeded && (
-            <div className="mt-2 rounded-xl bg-rose-50 dark:bg-rose-950/20 p-3 text-sm text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-950">
+            <div className="mt-2 rounded-xl bg-rose-50 dark:bg-rose-950/20 p-3 text-sm text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-950">
               {t("sales.limitreached")} {t("sales.totallimitdetail")} ({formatPrice(total + Number(selectedAccount?.outstanding_amount || 0))}) {t("sales.exceedsmax")} ({formatPrice(Number(selectedAccount?.max_lending_amount))}). {t("sales.reduceitems")}
             </div>
           )}
@@ -1094,7 +1094,7 @@ function BorrowCardModal({
             type="button"
             onClick={handleProcess}
             disabled={loading || success != null || maxLendingExceeded || items.length === 0}
-            className="rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white px-6 py-2.5 text-sm font-bold transition-colors"
+            className="rounded-xl bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white px-6 py-2.5 text-sm font-bold transition-colors"
           >
             {loading ? t("sales.processing") : t("sales.process")}
           </button>
@@ -1419,10 +1419,10 @@ export default function SalesTerminal() {
         <div className="rounded-3xl bg-white dark:bg-slate-900 p-12 text-center border border-slate-200 dark:border-slate-800 shadow-sm max-w-md">
           <div className="text-5xl mb-4">⚠️</div>
           <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 mb-2">{t("sales.notconfigured")}</h2>
-          <p className="text-slate-500 dark:text-slate-400 mb-4">
+          <p className="text-slate-600 dark:text-slate-300 mb-4">
             {t("sales.notconfigured.desc")}
           </p>
-          <p className="text-sm text-slate-400 dark:text-slate-500">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
             {t("sales.notconfigured.action")}
           </p>
         </div>
@@ -1444,14 +1444,14 @@ export default function SalesTerminal() {
         >
           <span className="text-2xl">{toast.type === "success" ? "✅" : "❌"}</span>
           <div>
-            <p className={`text-sm font-bold ${toast.type === "success" ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+            <p className={`text-sm font-bold ${toast.type === "success" ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}>
               {toast.title || (toast.type === "success" ? t("sales.receiptprintedtitle") : t("sales.printfailed"))}
             </p>
             <p className="text-xs mt-0.5" style={{ color: "var(--color-text-muted)" }}>{toast.message}</p>
           </div>
           <button
             onClick={() => setToast(null)}
-            className="ml-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+            className="ml-2 text-slate-600 hover:text-slate-700 dark:hover:text-slate-300"
           >
             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
           </button>
@@ -1464,11 +1464,11 @@ export default function SalesTerminal() {
           style={{ backgroundColor: "var(--color-card)", color: "var(--color-text)" }}
         >
           <div className="flex items-center justify-between px-4 pt-3 pb-2 border-b border-slate-100 dark:border-slate-800">
-            <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{t("sales.receiptpreview")}</p>
+            <p className="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">{t("sales.receiptpreview")}</p>
             <button
               onClick={() => setReceiptPreview(null)}
               aria-label={t("sales.closereceipt")}
-              className="rounded-full p-1.5 bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
+              className="rounded-full p-1.5 bg-slate-100 dark:bg-slate-800 text-slate-600 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
             >
               <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
             </button>
@@ -1522,7 +1522,7 @@ export default function SalesTerminal() {
                   </div>
                   <div className="flex justify-between font-bold">
                     <span>{t("sales.balance")}</span>
-                    <span className="text-emerald-600 dark:text-emerald-400">{formatPrice(receiptPreview.change ?? 0)}</span>
+                    <span className="text-emerald-700 dark:text-emerald-400">{formatPrice(receiptPreview.change ?? 0)}</span>
                   </div>
                 </div>
               )}
@@ -1535,12 +1535,12 @@ export default function SalesTerminal() {
               type="button"
               onClick={printPreview}
               disabled={printingPreview}
-              className="w-full rounded-xl bg-indigo-600 dark:bg-sky-500 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 dark:hover:bg-sky-600 disabled:opacity-50"
+              className="w-full rounded-xl bg-indigo-600 dark:bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 dark:hover:bg-sky-800 disabled:opacity-50"
             >
               {printingPreview ? t("orders.printing") : t("common.print")}
             </button>
           </div>
-          <div className="px-4 py-2 text-center text-[10px] text-slate-400 dark:text-slate-500 border-t border-slate-100 dark:border-slate-800">
+          <div className="px-4 py-2 text-center text-[10px] text-slate-600 dark:text-slate-300 border-t border-slate-100 dark:border-slate-800">
             {t("sales.press")} <kbd className="rounded bg-slate-100 dark:bg-slate-800 px-1">Esc</kbd> {t("sales.orclickclose")}
           </div>
         </div>
@@ -1549,13 +1549,13 @@ export default function SalesTerminal() {
       {/* LEFT COLUMN: Search + Barcode */}
       <div className="flex flex-col gap-4 lg:w-[55%]">
 
-        <div className="rounded-3xl bg-gradient-to-br from-indigo-600 dark:from-sky-500 to-violet-600 dark:to-sky-600 px-6 py-5 text-white shadow-md">
+        <div className="rounded-3xl bg-gradient-to-br from-indigo-600 dark:from-sky-700 to-violet-600 dark:to-sky-700 px-6 py-5 text-white shadow-md">
           <h1 className="text-2xl font-bold tracking-tight">{t("sales.title")}</h1>
-          <p className="mt-0.5 text-sm text-indigo-200 dark:text-sky-200">{t("sales.subtitle")}</p>
+          <p className="mt-0.5 text-sm text-indigo-100 dark:text-sky-100">{t("sales.subtitle")}</p>
         </div>
 
         <div className="rounded-3xl bg-white dark:bg-slate-900 p-5 shadow-sm border border-slate-200 dark:border-slate-700">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-widest text-slate-400 dark:text-slate-500">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-widest text-slate-600 dark:text-slate-300">
             🔍 {t("sales.productsearch")}
           </h2>
           <SearchBar onSelect={addToCart} />
@@ -1563,7 +1563,7 @@ export default function SalesTerminal() {
 
         {!barcodeScannerDisabled && (
           <div className="rounded-3xl bg-white dark:bg-slate-900 p-5 shadow-sm border border-slate-200 dark:border-slate-700">
-            <h2 className="mb-3 text-sm font-semibold uppercase tracking-widest text-slate-400 dark:text-slate-500">
+            <h2 className="mb-3 text-sm font-semibold uppercase tracking-widest text-slate-600 dark:text-slate-300">
               📷 {t("sales.barcodescanner")}
             </h2>
             <BarcodeScanner onProductScanned={addToCart} inputRef={barcodeInputRef} />
@@ -1578,14 +1578,14 @@ export default function SalesTerminal() {
           <div className="flex items-center justify-between rounded-3xl bg-white dark:bg-slate-900 px-5 py-4 shadow-sm border border-slate-200 dark:border-slate-700">
             <div>
               <h2 className="text-lg font-bold text-slate-800 dark:text-white">{t("sales.checkout")}</h2>
-              <p className="text-xs text-slate-400 dark:text-slate-500">{itemCount} {itemCount !== 1 ? t("sales.cartitems") : t("sales.cartitem")} {t("sales.incart")}</p>
+              <p className="text-xs text-slate-600 dark:text-slate-300">{itemCount} {itemCount !== 1 ? t("sales.cartitems") : t("sales.cartitem")} {t("sales.incart")}</p>
             </div>
             {cart.length > 0 && (
               <button
                 id="clear-cart"
                 type="button"
                 onClick={clearCart}
-                className="rounded-xl bg-rose-50 dark:bg-rose-900/20 px-3 py-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/30 transition-colors"
+                className="rounded-xl bg-rose-50 dark:bg-rose-900/20 px-3 py-1.5 text-xs font-semibold text-rose-700 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/30 transition-colors"
               >
                 {t("sales.clearall")}
               </button>
@@ -1594,20 +1594,20 @@ export default function SalesTerminal() {
 
           <div className="flex-1 overflow-y-auto rounded-3xl bg-white dark:bg-slate-900 p-4 shadow-sm border border-slate-200 dark:border-slate-700">
             {checkoutStatus === "success" && (
-              <div className="mb-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/20 p-4 text-sm font-medium text-emerald-600 dark:text-emerald-400 text-center border border-emerald-200 dark:border-emerald-950">
+              <div className="mb-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/20 p-4 text-sm font-medium text-emerald-700 dark:text-emerald-400 text-center border border-emerald-200 dark:border-emerald-950">
                 🎉 {t("sales.checkoutsuccess")}
               </div>
             )}
             {checkoutStatus === "error" && errorMessage && (
-              <div className="mb-3 rounded-2xl bg-rose-50 dark:bg-rose-950/20 p-4 text-sm font-medium text-rose-600 dark:text-rose-400 text-center border border-rose-200 dark:border-rose-950">
+              <div className="mb-3 rounded-2xl bg-rose-50 dark:bg-rose-950/20 p-4 text-sm font-medium text-rose-700 dark:text-rose-400 text-center border border-rose-200 dark:border-rose-950">
                 ❌ {errorMessage}
               </div>
             )}
             {cart.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12 text-center">
                 <div className="mb-3 text-5xl">🛒</div>
-                <p className="text-sm font-medium text-slate-400 dark:text-slate-500">{t("sales.cartempty")}</p>
-                <p className="mt-1 text-xs text-slate-300 dark:text-slate-600">{t("sales.cartemptyhint")}</p>
+                <p className="text-sm font-medium text-slate-600 dark:text-slate-300">{t("sales.cartempty")}</p>
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{t("sales.cartemptyhint")}</p>
               </div>
             ) : (
               <div className="space-y-2">
@@ -1627,12 +1627,12 @@ export default function SalesTerminal() {
 
           {cart.length > 0 && (
             <div className="rounded-3xl bg-white dark:bg-slate-900 p-5 shadow-sm border border-slate-200 dark:border-slate-700">
-              <div className="space-y-2 text-sm text-slate-600 dark:text-slate-400">
+              <div className="space-y-2 text-sm text-slate-700 dark:text-slate-300">
                 <div className="flex justify-between">
                   <span>{t("sales.subtotal")}</span>
                   <span>{formatPrice(total)}</span>
                 </div>
-                <div className="flex justify-between text-xs text-slate-400 dark:text-slate-500">
+                <div className="flex justify-between text-xs text-slate-600 dark:text-slate-300">
                   <span>{t("sales.tax")} (0%)</span>
                   <span>{formatPrice(0)}</span>
                 </div>
@@ -1670,21 +1670,21 @@ export default function SalesTerminal() {
                       }`}
                     />
                     <div className="flex shrink-0 items-center gap-1.5">
-                      <span className="text-sm text-slate-500 dark:text-slate-400">{t("sales.balance")}:</span>
+                      <span className="text-sm text-slate-600 dark:text-slate-300">{t("sales.balance")}:</span>
                       <span
                         className={`text-lg font-bold ${
                           cashGiven.trim() === ""
-                            ? "text-slate-400"
+                            ? "text-slate-600"
                             : cashBalance < 0
-                            ? "text-rose-600 dark:text-rose-400"
-                            : "text-emerald-600 dark:text-emerald-400"
+                            ? "text-rose-700 dark:text-rose-400"
+                            : "text-emerald-700 dark:text-emerald-400"
                         }`}
                       >
                         {formatPrice(cashBalance)}
                       </span>
                     </div>
                   </div>
-                  {cashError && <p className="mt-1 text-xs text-red-500 dark:text-red-400">{cashError}</p>}
+                  {cashError && <p className="mt-1 text-xs text-red-700 dark:text-red-400">{cashError}</p>}
                 </div>
               )}
 
@@ -1708,8 +1708,8 @@ export default function SalesTerminal() {
                   }}
                   className={`rounded-2xl py-3 text-sm font-bold active:scale-95 transition-all disabled:opacity-50 ${
                     cardDisabled
-                      ? "bg-slate-200 dark:bg-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed"
-                      : "bg-indigo-600 dark:bg-sky-500 text-white hover:bg-indigo-700 dark:hover:bg-sky-600"
+                      ? "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-not-allowed"
+                      : "bg-indigo-600 dark:bg-sky-700 text-white hover:bg-indigo-700 dark:hover:bg-sky-800"
                   }`}
                 >
                   {checkoutStatus === "loading" ? "..." : cardDisabled ? `🚫 ${t("sales.momo")}` : `📱 ${t("sales.momo")}`}
@@ -2103,7 +2103,7 @@ function MoMoPaymentModal({
       <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 shadow-xl">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800">
           <h3 className="text-base font-semibold text-slate-900 dark:text-white">{t("sales.momo.title")}</h3>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xl leading-none">
+          <button onClick={onClose} className="text-slate-600 hover:text-slate-700 dark:hover:text-slate-200 text-xl leading-none">
             ✕
           </button>
         </div>
@@ -2112,11 +2112,11 @@ function MoMoPaymentModal({
             <>
               <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40 p-4">
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
                     {t("sales.momo.qr")}
                   </span>
                   {activeGateway && (
-                    <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                    <span className="text-[11px] text-slate-600 dark:text-slate-300">
                       {activeGateway.provider_label}
                     </span>
                   )}
@@ -2124,7 +2124,7 @@ function MoMoPaymentModal({
                 {qrLoading ? (
                   <div className="flex flex-col items-center gap-2 py-6">
                     <div className="h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-sky-500"></div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">{t("sales.momo.qr.loading")}</p>
+                    <p className="text-xs text-slate-600 dark:text-slate-300">{t("sales.momo.qr.loading")}</p>
                   </div>
                 ) : qrDataUrl ? (
                   <div className="flex flex-col items-center gap-2">
@@ -2133,24 +2133,24 @@ function MoMoPaymentModal({
                       alt="Payment QR code"
                       className="h-48 w-48 rounded-xl border border-slate-200 dark:border-slate-700 bg-white p-2"
                     />
-                    <p className="text-center text-xs text-slate-500 dark:text-slate-400">{t("sales.momo.qr.scan")}</p>
+                    <p className="text-center text-xs text-slate-600 dark:text-slate-300">{t("sales.momo.qr.scan")}</p>
                   </div>
                 ) : (
-                  <p className="py-2 text-center text-xs text-slate-500 dark:text-slate-400">
+                  <p className="py-2 text-center text-xs text-slate-600 dark:text-slate-300">
                     {qrReason || qrError || t("sales.momo.qr.unavailable")}
                   </p>
                 )}
               </div>
               <div className="flex items-center gap-3">
                 <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
-                <span className="text-[11px] uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                <span className="text-[11px] uppercase tracking-wide text-slate-600 dark:text-slate-300">
                   {t("sales.momo.or")}
                 </span>
                 <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
               </div>
-              <p className="text-sm text-slate-600 dark:text-slate-300">{t("sales.momo.prompt")}</p>
+              <p className="text-sm text-slate-700 dark:text-slate-300">{t("sales.momo.prompt")}</p>
               <div>
-                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1.5">{t("sales.momo.phone")}</label>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1.5">{t("sales.momo.phone")}</label>
                 <input
                   type="tel"
                   value={phone}
@@ -2158,13 +2158,13 @@ function MoMoPaymentModal({
                   placeholder={t("sales.momo.phone.ph")}
                   className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 outline-none"
                 />
-                <p className="mt-1.5 text-xs text-slate-400 dark:text-slate-500">{t("sales.momo.phone.help")}</p>
+                <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-300">{t("sales.momo.phone.help")}</p>
                 {phoneDigits.length >= 9 && (
                   <p
                     className={`mt-1.5 text-xs font-semibold ${
                       operator
-                        ? "text-emerald-600 dark:text-emerald-400"
-                        : "text-amber-600 dark:text-amber-400"
+                        ? "text-emerald-700 dark:text-emerald-400"
+                        : "text-amber-700 dark:text-amber-400"
                     }`}
                   >
                     {operator ? `${operator} ${t("sales.momo.detected")}` : t("sales.momo.operatorunknown")}
@@ -2173,19 +2173,19 @@ function MoMoPaymentModal({
               </div>
               <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 px-4 py-3">
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-slate-500 dark:text-slate-400">{t("sales.momo.amount")}</span>
+                  <span className="text-slate-600 dark:text-slate-300">{t("sales.momo.amount")}</span>
                   <span className="font-semibold text-slate-900 dark:text-white">{total.toLocaleString("en-US")} XAF</span>
                 </div>
                 {activeGateway && (
-                  <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                  <div className="mt-2 text-xs text-slate-600 dark:text-slate-300">
                     {activeGateway.provider_label} • {activeGateway.environment}
                   </div>
                 )}
               </div>
-              {error && <p className="text-sm text-rose-600 dark:text-rose-400">{error}</p>}
+              {error && <p className="text-sm text-rose-700 dark:text-rose-400">{error}</p>}
               <button
                 onClick={() => void initiate()}
-                className="w-full rounded-2xl bg-indigo-600 dark:bg-sky-500 py-3 text-sm font-bold text-white hover:bg-indigo-700 dark:hover:bg-sky-600 active:scale-95 transition-all"
+                className="w-full rounded-2xl bg-indigo-600 dark:bg-sky-700 py-3 text-sm font-bold text-white hover:bg-indigo-700 dark:hover:bg-sky-800 active:scale-95 transition-all"
               >
                 {t("sales.momo.pay")}
               </button>
@@ -2194,28 +2194,28 @@ function MoMoPaymentModal({
           {(phase === "pending" || phase === "polling") && (
             <div className="space-y-3 text-center py-4">
               <div className="h-10 w-10 mx-auto animate-spin rounded-full border-4 border-slate-200 border-t-sky-500"></div>
-              <p className="text-sm text-slate-600 dark:text-slate-300">
+              <p className="text-sm text-slate-700 dark:text-slate-300">
                 {phase === "pending" ? t("sales.momo.sending") : t("sales.momo.checking")}
               </p>
-              <p className="text-xs text-slate-400 dark:text-slate-500">{t("sales.momo.waiting")}</p>
-              {attempt > 1 && <p className="text-xs text-slate-500 dark:text-slate-400">Attempt {attempt} of {maxAttempts}</p>}
+              <p className="text-xs text-slate-600 dark:text-slate-300">{t("sales.momo.waiting")}</p>
+              {attempt > 1 && <p className="text-xs text-slate-600 dark:text-slate-300">Attempt {attempt} of {maxAttempts}</p>}
             </div>
           )}
           {phase === "manual" && (
             <div className="space-y-3">
-              <p className="text-sm text-slate-600 dark:text-slate-300">{t("sales.momo.manual")}</p>
-              <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 px-4 py-3 text-sm text-slate-600 dark:text-slate-300">
+              <p className="text-sm text-slate-700 dark:text-slate-300">{t("sales.momo.manual")}</p>
+              <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 px-4 py-3 text-sm text-slate-700 dark:text-slate-300">
                 <div>{activeGateway?.bank_name || ""}</div>
                 <div className="font-mono">{activeGateway?.bank_account_number || ""}</div>
                 <div className="mt-2 font-semibold">{total.toLocaleString("en-US")} XAF</div>
               </div>
               <button
                 onClick={() => void confirmManual()}
-                className="w-full rounded-2xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700 active:scale-95 transition-all"
+                className="w-full rounded-2xl bg-emerald-700 py-3 text-sm font-bold text-white hover:bg-emerald-800 active:scale-95 transition-all"
               >
                 {t("sales.momo.confirm.received")}
               </button>
-              <button onClick={onClose} className="w-full text-sm text-slate-500 dark:text-slate-400">
+              <button onClick={onClose} className="w-full text-sm text-slate-600 dark:text-slate-300">
                 {t("sales.momo.cancelled")}
               </button>
             </div>
@@ -2223,20 +2223,20 @@ function MoMoPaymentModal({
           {phase === "success" && (
             <div className="space-y-3 text-center py-4">
               <div className="text-4xl">✓</div>
-              <p className="text-base font-semibold text-emerald-600 dark:text-emerald-400">{t("sales.momo.success")}</p>
-              <p className="text-sm text-slate-600 dark:text-slate-300">{t("sales.momo.success.desc")}</p>
+              <p className="text-base font-semibold text-emerald-700 dark:text-emerald-400">{t("sales.momo.success")}</p>
+              <p className="text-sm text-slate-700 dark:text-slate-300">{t("sales.momo.success.desc")}</p>
             </div>
           )}
           {phase === "failed" && (
             <div className="space-y-3">
-              <p className="text-base font-semibold text-rose-600 dark:text-rose-400">{t("sales.momo.failed")}</p>
-              {error && <p className="text-sm text-slate-600 dark:text-slate-300">{error}</p>}
+              <p className="text-base font-semibold text-rose-700 dark:text-rose-400">{t("sales.momo.failed")}</p>
+              {error && <p className="text-sm text-slate-700 dark:text-slate-300">{error}</p>}
               {attempt < maxAttempts && paymentId && (
-                <button onClick={() => void retry()} className="w-full rounded-2xl bg-indigo-600 dark:bg-sky-500 py-3 text-sm font-bold text-white hover:bg-indigo-700 dark:hover:bg-sky-600 active:scale-95 transition-all">
+                <button onClick={() => void retry()} className="w-full rounded-2xl bg-indigo-600 dark:bg-sky-700 py-3 text-sm font-bold text-white hover:bg-indigo-700 dark:hover:bg-sky-800 active:scale-95 transition-all">
                   {t("sales.momo.retry")}
                 </button>
               )}
-              <button onClick={onClose} className="w-full text-sm text-slate-500 dark:text-slate-400">
+              <button onClick={onClose} className="w-full text-sm text-slate-600 dark:text-slate-300">
                 {t("sales.momo.dismiss")}
               </button>
             </div>

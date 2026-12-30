@@ -40,7 +40,7 @@ export default function ChangePasswordModal({ onComplete }: { onComplete: () => 
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
       <div className="w-full max-w-xl rounded-3xl bg-white p-8 shadow-xl">
         <h2 className="text-2xl font-semibold">{t("changepw.title")}</h2>
-        <p className="mt-2 text-slate-600">{t("changepw.subtitle")}</p>
+        <p className="mt-2 text-slate-700">{t("changepw.subtitle")}</p>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
@@ -65,7 +65,7 @@ export default function ChangePasswordModal({ onComplete }: { onComplete: () => 
             />
           </div>
 
-          {error && <p className="text-sm text-rose-600">{error}</p>}
+          {error && <p className="text-sm text-rose-700 dark:text-rose-400">{error}</p>}
 
           <button type="submit" className="w-full rounded-xl bg-slate-900 px-4 py-3 text-white hover:bg-slate-700">
             {t("changepw.update")}

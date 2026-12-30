@@ -185,11 +185,11 @@ async function printTables(tables: Table[], subtitle: string, format: (table: Ta
 function Kpi({ label, value, hint, negative }: { label: string; value: string; hint?: string; negative?: boolean }) {
   return (
     <div className={CARD}>
-      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">{label}</p>
-      <p className={`mt-2 text-2xl font-black ${negative ? "text-rose-600 dark:text-rose-400" : "text-slate-800 dark:text-slate-100"}`}>
+      <p className="text-xs font-semibold uppercase tracking-wider text-slate-600">{label}</p>
+      <p className={`mt-2 text-2xl font-black ${negative ? "text-rose-700 dark:text-rose-400" : "text-slate-800 dark:text-slate-100"}`}>
         {value}
       </p>
-      {hint && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{hint}</p>}
+      {hint && <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{hint}</p>}
     </div>
   );
 }
@@ -225,14 +225,14 @@ function ReportTable({
           </button>
         </div>
       </div>
-      {note && <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">{note}</p>}
+      {note && <p className="mb-4 text-xs text-slate-600 dark:text-slate-300">{note}</p>}
       {table.rows.length === 0 ? (
-        <p className="py-6 text-center text-sm text-slate-400">{t("analytics.nodata")}</p>
+        <p className="py-6 text-center text-sm text-slate-600">{t("analytics.nodata")}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-700 text-xs uppercase text-slate-400">
+              <tr className="border-b border-slate-200 dark:border-slate-700 text-xs uppercase text-slate-600">
                 {table.headers.map((h, i) => (
                   <th key={i} className={`px-3 py-2 font-semibold ${i === 0 ? "text-left" : "text-right"}`}>{h}</th>
                 ))}
@@ -244,7 +244,7 @@ function ReportTable({
                   key={ri}
                   className={
                     row.style === "heading"
-                      ? "bg-slate-50 dark:bg-slate-800/60 font-semibold text-slate-600 dark:text-slate-300"
+                      ? "bg-slate-50 dark:bg-slate-800/60 font-semibold text-slate-700 dark:text-slate-300"
                       : row.style === "total"
                         ? "border-t-2 border-slate-300 dark:border-slate-600 font-bold text-slate-900 dark:text-white"
                         : "border-t border-slate-100 dark:border-slate-800 text-slate-700 dark:text-slate-300"
@@ -255,7 +255,7 @@ function ReportTable({
                       key={ci}
                       className={`px-3 py-2 ${ci === 0 ? "text-left" : "text-right tabular-nums whitespace-nowrap"} ${
                         ci === 0 && row.style === "indent" ? "pl-8" : ""
-                      } ${typeof cell === "number" && cell < 0 ? "text-rose-600 dark:text-rose-400" : ""}`}
+                      } ${typeof cell === "number" && cell < 0 ? "text-rose-700 dark:text-rose-400" : ""}`}
                     >
                       {format(table, cell, ci)}
                     </td>
@@ -372,7 +372,7 @@ export default function FinancialReports() {
   if (error && !report) {
     return (
       <div className="rounded-3xl bg-rose-50 dark:bg-rose-950/20 p-8 text-center border border-rose-100 dark:border-rose-950">
-        <p className="text-rose-600 dark:text-rose-400 font-medium">{error}</p>
+        <p className="text-rose-700 dark:text-rose-400 font-medium">{error}</p>
       </div>
     );
   }
@@ -589,7 +589,7 @@ export default function FinancialReports() {
       <div className={`${CARD} flex flex-wrap items-end justify-between gap-4`}>
         <div>
           <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">{t("finance.title")}</h3>
-          <p className="text-sm text-slate-500 dark:text-slate-400">{t("finance.subtitle")}</p>
+          <p className="text-sm text-slate-600 dark:text-slate-300">{t("finance.subtitle")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select
@@ -612,14 +612,14 @@ export default function FinancialReports() {
           )}
           <button
             onClick={() => print([incomeTable, balanceTable, cashTable, methodTable, monthlyTable, categoryTable, productTable, inventoryTable, agingTable, cardsTable])}
-            className="rounded-lg bg-indigo-600 dark:bg-sky-500 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 dark:hover:bg-sky-600"
+            className="rounded-lg bg-indigo-600 dark:bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 dark:hover:bg-sky-800"
           >
             {t("finance.printall")}
           </button>
         </div>
       </div>
 
-      {error && <p className="rounded-xl bg-rose-50 dark:bg-rose-950/20 p-3 text-sm text-rose-600 dark:text-rose-400">{error}</p>}
+      {error && <p className="rounded-xl bg-rose-50 dark:bg-rose-950/20 p-3 text-sm text-rose-700 dark:text-rose-400">{error}</p>}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Kpi label={t("finance.netrevenue")} value={formatPrice(inc.net_revenue)} negative={inc.net_revenue < 0}
@@ -661,8 +661,8 @@ export default function FinancialReports() {
             onClick={() => setTab(key)}
             className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
               tab === key
-                ? "bg-indigo-600 dark:bg-sky-500 text-white"
-                : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800"
+                ? "bg-indigo-600 dark:bg-sky-700 text-white"
+                : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800"
             }`}
           >
             {t(`finance.tab.${key}`)}
@@ -707,7 +707,7 @@ export default function FinancialReports() {
       {tab === "entries" && (
         <div className={CARD}>
           <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">{t("finance.tab.entries")}</h3>
-          <p className="mt-1 mb-4 text-sm text-slate-500 dark:text-slate-400">{t("finance.entries.desc")}</p>
+          <p className="mt-1 mb-4 text-sm text-slate-600 dark:text-slate-300">{t("finance.entries.desc")}</p>
           <form onSubmit={saveEntry} className="flex flex-wrap gap-3">
             <select className={INPUT} aria-label={t("finance.type")} value={form.entry_type}
               onChange={(e) => setForm({ ...form, entry_type: e.target.value })}>
@@ -730,19 +730,19 @@ export default function FinancialReports() {
             <input className={`${INPUT} flex-1 min-w-[12rem]`} placeholder={t("common.description")} aria-label={t("common.description")}
               value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
             <button type="submit" disabled={saving}
-              className="rounded-lg bg-indigo-600 dark:bg-sky-500 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 dark:hover:bg-sky-600 disabled:opacity-50">
+              className="rounded-lg bg-indigo-600 dark:bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 dark:hover:bg-sky-800 disabled:opacity-50">
               {t("common.save")}
             </button>
           </form>
-          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">{t(`finance.help.${form.entry_type}`)}</p>
+          <p className="mt-3 text-xs text-slate-600 dark:text-slate-300">{t(`finance.help.${form.entry_type}`)}</p>
 
           {entries.length === 0 ? (
-            <p className="py-8 text-center text-sm text-slate-400">{t("finance.noentries")}</p>
+            <p className="py-8 text-center text-sm text-slate-600">{t("finance.noentries")}</p>
           ) : (
             <div className="mt-6 overflow-x-auto">
               <table className="w-full text-sm text-slate-700 dark:text-slate-300">
                 <thead>
-                  <tr className="text-left text-xs uppercase text-slate-400">
+                  <tr className="text-left text-xs uppercase text-slate-600">
                     <th className="px-3 py-2">{t("common.date")}</th>
                     <th className="px-3 py-2">{t("finance.type")}</th>
                     <th className="px-3 py-2">{t("common.description")}</th>
@@ -761,7 +761,7 @@ export default function FinancialReports() {
                       <td className="px-3 py-2">{e.description}</td>
                       <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{formatPrice(e.amount)}</td>
                       <td className="px-3 py-2 text-right">
-                        <button onClick={() => deleteEntry(e.id)} className="text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline">
+                        <button onClick={() => deleteEntry(e.id)} className="text-xs font-semibold text-rose-700 dark:text-rose-400 hover:underline">
                           {t("common.delete")}
                         </button>
                       </td>

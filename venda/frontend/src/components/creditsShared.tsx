@@ -53,7 +53,7 @@ export function CreditBarcode({ value, label }: { value: string; label?: string 
   return (
     <div className="flex flex-col items-center gap-1">
       <svg ref={ref} />
-      {label && <span className="font-mono text-[10px] text-slate-600 dark:text-slate-400">{label}</span>}
+      {label && <span className="font-mono text-[10px] text-slate-700 dark:text-slate-300">{label}</span>}
     </div>
   );
 }

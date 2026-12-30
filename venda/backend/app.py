@@ -4956,6 +4956,13 @@ class FrontendFiles(StaticFiles):
     """The built frontend. Page addresses such as /sales are handled by index.html."""
 
     async def get_response(self, path, scope):
+        response = await self._find(path, scope)
+        # Without this, browsers may keep showing the previous version after an
+        # update. Unchanged files are still not sent again.
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+    async def _find(self, path, scope):
         try:
             return await super().get_response(path, scope)
         except StarletteHTTPException as exc:

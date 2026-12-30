@@ -26,7 +26,7 @@ function DatabaseTile({
         <div className={`h-10 w-10 rounded-lg ${iconBg} flex items-center justify-center shrink-0`}>{icon}</div>
         <div className="min-w-0">
           <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 truncate">{title}</h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{subtitle}</p>
+          <p className="text-xs text-slate-600 dark:text-slate-300 truncate">{subtitle}</p>
         </div>
       </div>
       {children}
@@ -569,7 +569,7 @@ export default function SettingsPage() {
       {/* Page Header */}
       <div className="rounded-3xl bg-white dark:bg-slate-900 p-6 shadow-sm border border-slate-200 dark:border-slate-800">
         <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("settings.title")}</h1>
-        <p className="mt-1 text-slate-500 dark:text-slate-400">{t("settings.subtitle")}</p>
+        <p className="mt-1 text-slate-600 dark:text-slate-300">{t("settings.subtitle")}</p>
       </div>
 
       {/* Appearance / Theme Toggle */}
@@ -577,10 +577,10 @@ export default function SettingsPage() {
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white">{t("settings.appearance")}</h2>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t("settings.appearance.desc")}</p>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{t("settings.appearance.desc")}</p>
           </div>
           <div className="flex items-center gap-3">
-            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">
+            <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
               {theme === "light" ? "☀️ " + t("settings.light") : "🌙 " + t("settings.dark")}
             </span>
             <button
@@ -603,10 +603,10 @@ export default function SettingsPage() {
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300">{t("settings.language")}</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t("settings.language.desc")}</p>
+              <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">{t("settings.language.desc")}</p>
             </div>
             <div className="flex items-center gap-2">
-              <span className={`text-sm font-medium ${lang === "en" ? "text-sky-600 dark:text-sky-400" : "text-slate-400 dark:text-slate-500"}`}>
+              <span className={`text-sm font-medium ${lang === "en" ? "text-sky-700 dark:text-sky-400" : "text-slate-600 dark:text-slate-300"}`}>
                 {t("common.language.en")}
               </span>
               <button
@@ -621,7 +621,7 @@ export default function SettingsPage() {
                   }`}
                 />
               </button>
-              <span className={`text-sm font-medium ${lang === "fr" ? "text-sky-600 dark:text-sky-400" : "text-slate-400 dark:text-slate-500"}`}>
+              <span className={`text-sm font-medium ${lang === "fr" ? "text-sky-700 dark:text-sky-400" : "text-slate-600 dark:text-slate-300"}`}>
                 {t("common.language.fr")}
               </span>
             </div>
@@ -633,13 +633,13 @@ export default function SettingsPage() {
       {canManageSettings && (
         <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm">
           <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-1">{t("settings.systemconfig")}</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">{t("settings.systemconfig.desc")}</p>
+          <p className="text-sm text-slate-600 dark:text-slate-300 mb-6">{t("settings.systemconfig.desc")}</p>
 
           <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300">{t("settings.receiptprinting")}</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t("settings.receiptprinting.desc")}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">{t("settings.receiptprinting.desc")}</p>
               </div>
               <button
                 onClick={handleReceiptPrintingToggle}
@@ -661,7 +661,7 @@ export default function SettingsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300">{t("settings.disablecard")}</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t("settings.disablecard.desc")}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">{t("settings.disablecard.desc")}</p>
               </div>
               <button
                 onClick={handleCardDisabledToggle}
@@ -683,7 +683,7 @@ export default function SettingsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300">{t("settings.disablescanner")}</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t("settings.disablescanner.desc")}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">{t("settings.disablescanner.desc")}</p>
               </div>
               <button
                 onClick={async () => {
@@ -723,7 +723,7 @@ export default function SettingsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300">{t("settings.bargain")}</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t("settings.bargain.desc")}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">{t("settings.bargain.desc")}</p>
               </div>
               <button
                 onClick={handleBargainToggle}
@@ -745,7 +745,7 @@ export default function SettingsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300">{t("settings.refund")}</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t("settings.refund.desc")}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">{t("settings.refund.desc")}</p>
               </div>
               <button
                 onClick={handleRefundFeatureToggle}
@@ -767,7 +767,7 @@ export default function SettingsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300">{t("settings.lending")}</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t("settings.lending.desc")}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">{t("settings.lending.desc")}</p>
               </div>
               <button
                 onClick={handleLendingToggle}
@@ -789,7 +789,7 @@ export default function SettingsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300">{t("settings.cashtendering")}</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t("settings.cashtendering.desc")}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">{t("settings.cashtendering.desc")}</p>
               </div>
               <button
                 onClick={handleCashTenderingToggle}
@@ -811,7 +811,7 @@ export default function SettingsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300">{t("settings.syslogs")}</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t("settings.syslogs.desc")}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">{t("settings.syslogs.desc")}</p>
               </div>
               <button
                 onClick={handleSystemLogsToggle}
@@ -834,7 +834,7 @@ export default function SettingsPage() {
             <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-3">{t("settings.printerconfig")}</h3>
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">{t("settings.printertype")}</label>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">{t("settings.printertype")}</label>
                 <select
                   value={printerType}
                   onChange={(e) => {
@@ -852,7 +852,7 @@ export default function SettingsPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">{t("settings.printerdevice")}</label>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">{t("settings.printerdevice")}</label>
                 {printerType === "system" ? (
                   <select
                     value={printerDevice}
@@ -881,10 +881,10 @@ export default function SettingsPage() {
                         ? "e.g. COM3:9600 (Windows) or /dev/ttyUSB0:9600"
                         : "e.g. LPT1 (Windows) or /dev/usb/lp0"
                     }
-                    className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
+                    className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
                   />
                 )}
-                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
                   {t("settings.printerleaveempty")}
                 </p>
               </div>
@@ -910,7 +910,7 @@ export default function SettingsPage() {
                   }
                 }}
                 disabled={printerSaving}
-                className="rounded-lg bg-indigo-600 dark:bg-sky-500 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 dark:hover:bg-sky-600 active:scale-95 transition-transform disabled:opacity-50"
+                className="rounded-lg bg-indigo-600 dark:bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 dark:hover:bg-sky-800 active:scale-95 transition-transform disabled:opacity-50"
               >
                 {printerSaving ? t("settings.saving") : t("settings.saveprinter")}
               </button>
@@ -922,7 +922,7 @@ export default function SettingsPage() {
                 {printerTesting ? t("orders.printing") : t("settings.testprint")}
               </button>
               {printerTest && (
-                <p role="status" className={`text-sm font-medium ${printerTest.ok ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                <p role="status" className={`text-sm font-medium ${printerTest.ok ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}>
                   {printerTest.text}
                 </p>
               )}
@@ -934,18 +934,18 @@ export default function SettingsPage() {
             <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-3">{t("settings.storebranding")}</h3>
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">{t("settings.storename")}</label>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">{t("settings.storename")}</label>
                 <input
                   type="text"
                   value={storeName}
                   onChange={(e) => setStoreName(e.target.value)}
                   placeholder={t("settings.defaultstore")}
-                  className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
+                  className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
                 />
-                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">{t("settings.storename.leaveempty")}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">{t("settings.storename.leaveempty")}</p>
               </div>
               <div>
-                <label htmlFor="storedescription" className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">{t("settings.storedescription")}</label>
+                <label htmlFor="storedescription" className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">{t("settings.storedescription")}</label>
                 <input
                   id="storedescription"
                   type="text"
@@ -953,11 +953,11 @@ export default function SettingsPage() {
                   value={storeDescription}
                   onChange={(e) => setStoreDescription(e.target.value)}
                   placeholder={t("settings.storedescription.example")}
-                  className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
+                  className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
                 />
               </div>
               <div>
-                <label htmlFor="storeidnumber" className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">{t("settings.storeidnumber")}</label>
+                <label htmlFor="storeidnumber" className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">{t("settings.storeidnumber")}</label>
                 <input
                   id="storeidnumber"
                   type="text"
@@ -965,67 +965,67 @@ export default function SettingsPage() {
                   value={storeIdNumber}
                   onChange={(e) => setStoreIdNumber(e.target.value)}
                   placeholder={t("settings.storeidnumber.example")}
-                  className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
+                  className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">{t("settings.contactinfo")}</label>
-                <p className="mb-2 text-xs text-slate-400 dark:text-slate-500">{t("settings.contactinfo.desc")}</p>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">{t("settings.contactinfo")}</label>
+                <p className="mb-2 text-xs text-slate-600 dark:text-slate-300">{t("settings.contactinfo.desc")}</p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t("settings.contact1")}</label>
+                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">{t("settings.contact1")}</label>
                     <input
                       type="tel"
                       value={storeContact1}
                       onChange={(e) => setStoreContact1(e.target.value)}
                       placeholder={t("settings.phone1")}
-                      className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
+                      className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t("settings.contact2")}</label>
+                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">{t("settings.contact2")}</label>
                     <input
                       type="tel"
                       value={storeContact2}
                       onChange={(e) => setStoreContact2(e.target.value)}
                       placeholder={t("settings.phone2")}
-                      className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
+                      className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t("settings.email")}</label>
+                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">{t("settings.email")}</label>
                     <input
                       type="email"
                       value={storeEmail}
                       onChange={(e) => setStoreEmail(e.target.value)}
                       placeholder="contact@shop.com"
-                      className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
+                      className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t("settings.website")}</label>
+                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">{t("settings.website")}</label>
                     <input
                       type="text"
                       value={storeWebsite}
                       onChange={(e) => setStoreWebsite(e.target.value)}
                       placeholder="www.shop.com"
-                      className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
+                      className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t("settings.location")}</label>
+                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">{t("settings.location")}</label>
                     <input
                       type="text"
                       value={storeLocation}
                       onChange={(e) => setStoreLocation(e.target.value)}
                       placeholder="Street, city, country"
-                      className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
+                      className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
                     />
                   </div>
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">{t("settings.storelogo")}</label>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">{t("settings.storelogo")}</label>
                 {storeLogo ? (
                   <div className="mb-3">
                     <div className="inline-flex items-center gap-4 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm">
@@ -1036,20 +1036,20 @@ export default function SettingsPage() {
                         <p className="text-lg font-semibold text-slate-700 dark:text-slate-300">
                           {storeName || t("settings.defaultstore")}
                         </p>
-                        <p className="text-sm text-slate-400 dark:text-slate-500">{t("settings.logopreview")}</p>
+                        <p className="text-sm text-slate-600 dark:text-slate-300">{t("settings.logopreview")}</p>
                       </div>
                     </div>
                   </div>
                 ) : (
                   <div className="mb-3 inline-flex items-center gap-4 p-4 rounded-2xl border border-dashed border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800">
-                    <div className="h-32 w-32 rounded-2xl flex items-center justify-center text-white text-4xl font-bold bg-indigo-600 dark:bg-sky-500">
+                    <div className="h-32 w-32 rounded-2xl flex items-center justify-center text-white text-4xl font-bold bg-indigo-600 dark:bg-sky-700">
                       {(storeName || "G")[0].toUpperCase()}
                     </div>
                     <div>
                       <p className="text-lg font-semibold text-slate-700 dark:text-slate-300">
                         {storeName || t("settings.defaultstore")}
                       </p>
-                      <p className="text-sm text-slate-400 dark:text-slate-500">{t("settings.nologo")}</p>
+                      <p className="text-sm text-slate-600 dark:text-slate-300">{t("settings.nologo")}</p>
                     </div>
                   </div>
                 )}
@@ -1071,7 +1071,7 @@ export default function SettingsPage() {
                 {storeLogo && (
                   <button
                     onClick={() => setStoreLogo("")}
-                    className="ml-2 text-xs font-semibold text-rose-500 hover:underline"
+                    className="ml-2 text-xs font-semibold text-rose-700 dark:text-rose-400 hover:underline"
                   >
                     {t("settings.remove")}
                   </button>
@@ -1108,7 +1108,7 @@ export default function SettingsPage() {
                   }
                 }}
                 disabled={storeConfigSaving}
-                className="rounded-lg bg-indigo-600 dark:bg-sky-500 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 dark:hover:bg-sky-600 active:scale-95 transition-transform disabled:opacity-50"
+                className="rounded-lg bg-indigo-600 dark:bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 dark:hover:bg-sky-800 active:scale-95 transition-transform disabled:opacity-50"
               >
                 {storeConfigSaving ? t("settings.saving") : t("settings.savebranding")}
               </button>
@@ -1134,13 +1134,13 @@ export default function SettingsPage() {
       {auth?.role === "admin" && (
         <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm">
           <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-1">{t("settings.dbmgt")}</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">{t("settings.dbmgt.desc")}</p>
+          <p className="text-sm text-slate-600 dark:text-slate-300 mb-6">{t("settings.dbmgt.desc")}</p>
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {/* Export Database */}
             <DatabaseTile
               icon={
-                <svg className="h-5 w-5 text-emerald-600 dark:text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <svg className="h-5 w-5 text-emerald-700 dark:text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                 </svg>
               }
@@ -1150,7 +1150,7 @@ export default function SettingsPage() {
             >
               <TileButton
                 onClick={() => handleDownload("export-db", "store_data_backup.db")}
-                className="bg-emerald-600 hover:bg-emerald-700"
+                className="bg-emerald-700 hover:bg-emerald-800"
               >
                 {t("common.export")}
               </TileButton>
@@ -1159,7 +1159,7 @@ export default function SettingsPage() {
             {/* Import Database */}
             <DatabaseTile
               icon={
-                <svg className="h-5 w-5 text-amber-600 dark:text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <svg className="h-5 w-5 text-amber-700 dark:text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
                 </svg>
               }
@@ -1167,7 +1167,7 @@ export default function SettingsPage() {
               title={t("settings.importdb")}
               subtitle={t("settings.importdb.sub")}
             >
-              <label className="block w-full rounded-lg bg-amber-600 hover:bg-amber-700 px-3 py-2 text-sm font-semibold text-white active:scale-95 transition-all text-center cursor-pointer">
+              <label className="block w-full rounded-lg bg-amber-700 hover:bg-amber-800 px-3 py-2 text-sm font-semibold text-white active:scale-95 transition-all text-center cursor-pointer">
                 {t("common.import")}
                 <input
                   type="file"
@@ -1220,7 +1220,7 @@ export default function SettingsPage() {
             {/* Export Products */}
             <DatabaseTile
               icon={
-                <svg className="h-5 w-5 text-teal-600 dark:text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <svg className="h-5 w-5 text-teal-700 dark:text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
                 </svg>
               }
@@ -1230,7 +1230,7 @@ export default function SettingsPage() {
             >
               <TileButton
                 onClick={() => handleDownload("export-products", "products_export.json")}
-                className="bg-teal-600 hover:bg-teal-700"
+                className="bg-teal-700 hover:bg-teal-800"
               >
                 {t("settings.exportproducts.btn")}
               </TileButton>
@@ -1239,7 +1239,7 @@ export default function SettingsPage() {
             {/* Import Products */}
             <DatabaseTile
               icon={
-                <svg className="h-5 w-5 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <svg className="h-5 w-5 text-orange-700 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
                 </svg>
               }
@@ -1247,7 +1247,7 @@ export default function SettingsPage() {
               title={t("settings.importproducts")}
               subtitle={t("settings.importproducts.sub")}
             >
-              <label className="block w-full rounded-lg bg-orange-600 hover:bg-orange-700 px-3 py-2 text-sm font-semibold text-white active:scale-95 transition-all text-center cursor-pointer">
+              <label className="block w-full rounded-lg bg-orange-700 hover:bg-orange-800 px-3 py-2 text-sm font-semibold text-white active:scale-95 transition-all text-center cursor-pointer">
                 {t("settings.importproducts.btn")}
                 <input
                   type="file"
@@ -1284,7 +1284,7 @@ export default function SettingsPage() {
             {/* Import Sales */}
             <DatabaseTile
               icon={
-                <svg className="h-5 w-5 text-rose-600 dark:text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <svg className="h-5 w-5 text-rose-700 dark:text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
                 </svg>
               }
@@ -1311,7 +1311,7 @@ export default function SettingsPage() {
           {/* Danger Zone */}
           <div className="mt-6 p-4 rounded-xl bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/60">
             <h3 className="text-sm font-semibold text-rose-700 dark:text-rose-400 mb-1">{t("settings.dangerzone")}</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
+            <p className="text-xs text-slate-600 dark:text-slate-300 mb-4">
               {t("settings.dangerzone.desc")}
             </p>
             <div className="flex flex-wrap gap-3">
@@ -1325,14 +1325,14 @@ export default function SettingsPage() {
               <button
                 onClick={() => handleReset("products")}
                 disabled={resetBusy !== null}
-                className="rounded-lg bg-orange-500 hover:bg-orange-600 px-4 py-2 text-sm font-semibold text-white active:scale-95 transition-all disabled:opacity-50"
+                className="rounded-lg bg-orange-700 hover:bg-orange-800 px-4 py-2 text-sm font-semibold text-white active:scale-95 transition-all disabled:opacity-50"
               >
                 {resetBusy === "products" ? t("settings.resetting") : t("settings.resetproducts")}
               </button>
               <button
                 onClick={() => handleReset("sales")}
                 disabled={resetBusy !== null}
-                className="rounded-lg bg-amber-500 hover:bg-amber-600 px-4 py-2 text-sm font-semibold text-white active:scale-95 transition-all disabled:opacity-50"
+                className="rounded-lg bg-amber-700 hover:bg-amber-800 px-4 py-2 text-sm font-semibold text-white active:scale-95 transition-all disabled:opacity-50"
               >
                 {resetBusy === "sales" ? t("settings.resetting") : t("settings.resetsales")}
               </button>
@@ -1354,7 +1354,7 @@ export default function SettingsPage() {
       {canManageSettings && (
         <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm">
           <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-1">{t("settings.profitmarkup")}</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
+          <p className="text-sm text-slate-600 dark:text-slate-300 mb-6">
             {t("settings.profitmarkup.desc")}
           </p>
 
@@ -1363,7 +1363,7 @@ export default function SettingsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300">{t("settings.defaultprofit")}</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t("settings.defaultprofit.desc")}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">{t("settings.defaultprofit.desc")}</p>
               </div>
               <div className="flex items-center gap-3">
                 <input
@@ -1374,11 +1374,11 @@ export default function SettingsPage() {
                   onChange={(e) => setDefaultProfit(parseFloat(e.target.value) || 0)}
                   className="w-24 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-indigo-500 dark:focus:border-sky-400 focus:ring-1 focus:ring-indigo-500 dark:focus:ring-sky-900 outline-none"
                 />
-                <span className="text-sm text-slate-500 dark:text-slate-400">%</span>
+                <span className="text-sm text-slate-600 dark:text-slate-300">%</span>
                 <button
                   onClick={handleDefaultProfitSave}
                   disabled={profitSaving}
-                  className="rounded-lg bg-indigo-600 dark:bg-sky-500 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700 dark:hover:bg-sky-600 active:scale-95 transition-transform disabled:opacity-50"
+                  className="rounded-lg bg-indigo-600 dark:bg-sky-700 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700 dark:hover:bg-sky-800 active:scale-95 transition-transform disabled:opacity-50"
                 >
                   {profitSaving ? t("settings.saving") : t("common.save")}
                 </button>
@@ -1391,7 +1391,7 @@ export default function SettingsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300">{t("settings.applyall")}</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t("settings.applyall.desc")}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">{t("settings.applyall.desc")}</p>
               </div>
               <div className="flex items-center gap-3">
                 <input
@@ -1402,11 +1402,11 @@ export default function SettingsPage() {
                   onChange={(e) => setBulkProfit(parseFloat(e.target.value) || 0)}
                   className="w-24 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-indigo-500 dark:focus:border-sky-400 focus:ring-1 focus:ring-indigo-500 dark:focus:ring-sky-900 outline-none"
                 />
-                <span className="text-sm text-slate-500 dark:text-slate-400">%</span>
+                <span className="text-sm text-slate-600 dark:text-slate-300">%</span>
                 <button
                   onClick={handleBulkProfitUpdate}
                   disabled={bulkProfitSaving}
-                  className="rounded-lg bg-amber-500 px-3 py-2 text-sm font-medium text-white hover:bg-amber-600 active:scale-95 transition-transform disabled:opacity-50"
+                  className="rounded-lg bg-amber-700 px-3 py-2 text-sm font-medium text-white hover:bg-amber-800 active:scale-95 transition-transform disabled:opacity-50"
                 >
                   {bulkProfitSaving ? t("settings.updating") : t("settings.updateall")}
                 </button>
@@ -1419,7 +1419,7 @@ export default function SettingsPage() {
             <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-3">{t("settings.searchedit")}</h3>
             <div className="flex gap-2 mb-4">
               <div className="relative flex-1">
-                <svg className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="absolute left-3 top-2.5 h-4 w-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
                 <input
@@ -1434,7 +1434,7 @@ export default function SettingsPage() {
               <button
                 onClick={handleProfitSearch}
                 disabled={profitSearchLoading}
-                className="rounded-lg bg-indigo-600 dark:bg-sky-500 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 dark:hover:bg-sky-600 active:scale-95 transition-transform disabled:opacity-50"
+                className="rounded-lg bg-indigo-600 dark:bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 dark:hover:bg-sky-800 active:scale-95 transition-transform disabled:opacity-50"
               >
                 {profitSearchLoading ? t("settings.searching") : t("common.search")}
               </button>
@@ -1449,7 +1449,7 @@ export default function SettingsPage() {
                   >
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-slate-900 dark:text-white truncate">{item.name}</p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                      <p className="text-xs text-slate-600 dark:text-slate-300">
                         {t("settings.cost")}: {formatPrice(item.cost_price)} | {t("settings.selling")}: {formatPrice(item.selling_price)}
                       </p>
                     </div>
@@ -1467,7 +1467,7 @@ export default function SettingsPage() {
                         }}
                         className="w-20 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-2 py-1.5 text-sm text-center text-slate-900 dark:text-white focus:border-indigo-500 dark:focus:border-sky-400 focus:ring-1 focus:ring-indigo-500 dark:focus:ring-sky-900 outline-none"
                       />
-                      <span className="text-xs text-slate-500 dark:text-slate-400">%</span>
+                      <span className="text-xs text-slate-600 dark:text-slate-300">%</span>
                     </div>
                   </div>
                 ))}
@@ -1475,7 +1475,7 @@ export default function SettingsPage() {
             )}
 
             {profitSearchQuery && profitSearchResults.length === 0 && !profitSearchLoading && (
-              <p className="text-sm text-slate-500 dark:text-slate-400 text-center py-4">{t("settings.noprofitproducts")}</p>
+              <p className="text-sm text-slate-600 dark:text-slate-300 text-center py-4">{t("settings.noprofitproducts")}</p>
             )}
           </div>
 
@@ -1511,7 +1511,7 @@ export default function SettingsPage() {
                     className="h-24 w-24 rounded-full object-cover border-3 border-slate-200 dark:border-slate-700 shadow-md"
                   />
                 ) : (
-                  <div className="h-24 w-24 rounded-full bg-gradient-to-br from-indigo-400 to-violet-500 dark:from-sky-400 dark:to-cyan-500 flex items-center justify-center text-white text-3xl font-bold uppercase shadow-md">
+                  <div className="h-24 w-24 rounded-full bg-gradient-to-br from-indigo-600 to-violet-600 dark:from-sky-700 dark:to-cyan-700 flex items-center justify-center text-white text-3xl font-bold uppercase shadow-md">
                     {profile.full_name ? profile.full_name[0] : profile.username[0]}
                   </div>
                 )}
@@ -1522,14 +1522,14 @@ export default function SettingsPage() {
               </div>
               <div>
                 <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">{profile.full_name || profile.username}</h3>
-                <p className="text-sm text-slate-500 dark:text-slate-400">@{profile.username} · {profile.role}</p>
+                <p className="text-sm text-slate-600 dark:text-slate-300">@{profile.username} · {profile.role}</p>
                 <div className="flex gap-2 mt-2">
-                  <label className="cursor-pointer text-xs font-semibold text-sky-600 dark:text-sky-400 hover:underline">
+                  <label className="cursor-pointer text-xs font-semibold text-sky-700 dark:text-sky-400 hover:underline">
                     {t("settings.uploadnewphoto")}
                     <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
                   </label>
                   {profile.profile_image && (
-                    <button onClick={handleRemoveImage} className="text-xs font-semibold text-rose-500 hover:underline">
+                    <button onClick={handleRemoveImage} className="text-xs font-semibold text-rose-700 dark:text-rose-400 hover:underline">
                       {t("settings.remove")}
                     </button>
                   )}
@@ -1539,33 +1539,33 @@ export default function SettingsPage() {
 
             <div className="grid gap-5 md:grid-cols-2">
               <div>
-                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1.5">{t("settings.fullname")}</label>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1.5">{t("settings.fullname")}</label>
                 <input
                   type="text"
                   value={profile.full_name}
                   onChange={(e) => setProfile({ ...profile, full_name: e.target.value })}
                   placeholder={t("settings.fullnameph")}
-                  className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none transition-all"
+                  className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none transition-all"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1.5">{t("settings.emailaddress")}</label>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1.5">{t("settings.emailaddress")}</label>
                 <input
                   type="email"
                   value={profile.email}
                   onChange={(e) => setProfile({ ...profile, email: e.target.value })}
                   placeholder="your.email@example.com"
-                  className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none transition-all"
+                  className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none transition-all"
                 />
               </div>
               <div className="md:col-span-2">
-                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1.5">{t("settings.bio")}</label>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1.5">{t("settings.bio")}</label>
                 <textarea
                   value={profile.bio}
                   onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
                   placeholder={t("settings.bioph")}
                   rows={3}
-                  className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none transition-all resize-none"
+                  className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none transition-all resize-none"
                 />
               </div>
             </div>
@@ -1575,19 +1575,19 @@ export default function SettingsPage() {
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="flex items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-4 py-3">
                   <span className="text-lg">🐦</span>
-                  <input type="text" value={profile.social_twitter} onChange={(e) => setProfile({ ...profile, social_twitter: e.target.value })} placeholder={t("settings.twitterph")} className="flex-1 bg-transparent text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 outline-none" />
+                  <input type="text" value={profile.social_twitter} onChange={(e) => setProfile({ ...profile, social_twitter: e.target.value })} placeholder={t("settings.twitterph")} className="flex-1 bg-transparent text-sm text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 outline-none" />
                 </div>
                 <div className="flex items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-4 py-3">
                   <span className="text-lg">📘</span>
-                  <input type="text" value={profile.social_facebook} onChange={(e) => setProfile({ ...profile, social_facebook: e.target.value })} placeholder={t("settings.facebookph")} className="flex-1 bg-transparent text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 outline-none" />
+                  <input type="text" value={profile.social_facebook} onChange={(e) => setProfile({ ...profile, social_facebook: e.target.value })} placeholder={t("settings.facebookph")} className="flex-1 bg-transparent text-sm text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 outline-none" />
                 </div>
                 <div className="flex items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-4 py-3">
                   <span className="text-lg">🔗</span>
-                  <input type="text" value={profile.social_linkedin} onChange={(e) => setProfile({ ...profile, social_linkedin: e.target.value })} placeholder={t("settings.linkedinph")} className="flex-1 bg-transparent text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 outline-none" />
+                  <input type="text" value={profile.social_linkedin} onChange={(e) => setProfile({ ...profile, social_linkedin: e.target.value })} placeholder={t("settings.linkedinph")} className="flex-1 bg-transparent text-sm text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 outline-none" />
                 </div>
                 <div className="flex items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-4 py-3">
                   <span className="text-lg">📷</span>
-                  <input type="text" value={profile.social_instagram} onChange={(e) => setProfile({ ...profile, social_instagram: e.target.value })} placeholder={t("settings.instagramph")} className="flex-1 bg-transparent text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 outline-none" />
+                  <input type="text" value={profile.social_instagram} onChange={(e) => setProfile({ ...profile, social_instagram: e.target.value })} placeholder={t("settings.instagramph")} className="flex-1 bg-transparent text-sm text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 outline-none" />
                 </div>
               </div>
             </div>
@@ -1596,13 +1596,13 @@ export default function SettingsPage() {
               <button
                 onClick={handleSave}
                 disabled={saving}
-                className="rounded-xl bg-indigo-600 dark:bg-sky-500 px-8 py-3 text-sm font-semibold text-white hover:bg-indigo-700 dark:hover:bg-sky-600 active:scale-95 transition-all disabled:opacity-50 shadow-sm"
+                className="rounded-xl bg-indigo-600 dark:bg-sky-700 px-8 py-3 text-sm font-semibold text-white hover:bg-indigo-700 dark:hover:bg-sky-800 active:scale-95 transition-all disabled:opacity-50 shadow-sm"
               >
                 {saving ? t("settings.saving") : t("settings.saveprofile")}
               </button>
               {saveMessage && (
                 <p className={`text-sm font-medium ${
-                  saveMessage.type === "success" ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
+                  saveMessage.type === "success" ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"
                 }`}>
                   {saveMessage.type === "success" ? "✓" : "✗"} {saveMessage.text}
                 </p>
@@ -1614,7 +1614,7 @@ export default function SettingsPage() {
 
       <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 p-6">
         <h3 className="font-semibold text-slate-700 dark:text-slate-300 mb-2">{t("settings.accountinfo")}</h3>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
+        <p className="text-sm text-slate-600 dark:text-slate-300">
           {t("settings.accountinfo.desc1")}
           {" "}
           {t("settings.accountinfo.desc2")}

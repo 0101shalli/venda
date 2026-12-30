@@ -102,7 +102,7 @@ export default function CreditProcessModal({ onClose, onClaimed }: Props) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full p-2 bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
+            className="rounded-full p-2 bg-slate-100 dark:bg-slate-800 text-slate-600 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -110,7 +110,7 @@ export default function CreditProcessModal({ onClose, onClaimed }: Props) {
           </button>
         </div>
 
-        <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
+        <p className="text-sm text-slate-600 dark:text-slate-300 mb-4">
           {t("creditflow.subtitle")}
         </p>
 
@@ -118,7 +118,7 @@ export default function CreditProcessModal({ onClose, onClaimed }: Props) {
           <button
             type="button"
             onClick={() => setCameraOpen(true)}
-            className="rounded-2xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-medium py-3 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            className="rounded-2xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium py-3 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
           >
             📷 {t("creditflow.cameraScanner")}
           </button>
@@ -131,7 +131,7 @@ export default function CreditProcessModal({ onClose, onClaimed }: Props) {
                 inputRef.current?.focus();
               }, 50);
             }}
-            className="rounded-2xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-medium py-3 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            className="rounded-2xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium py-3 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
           >
             🔫 {t("creditflow.laserScanner")}
           </button>
@@ -151,12 +151,12 @@ export default function CreditProcessModal({ onClose, onClaimed }: Props) {
                 }
               }}
               placeholder={t("creditflow.barcodePlaceholder")}
-              className="w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 pr-24 text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all"
+              className="w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 pr-24 text-slate-800 dark:text-slate-100 placeholder-slate-500 dark:placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all"
             />
             <button
               type="button"
               onClick={() => lookup(barcode)}
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-xl bg-slate-100 dark:bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-xl bg-slate-100 dark:bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
             >
               {lookingUp ? "..." : t("common.search")}
             </button>
@@ -169,22 +169,22 @@ export default function CreditProcessModal({ onClose, onClaimed }: Props) {
               <div className="text-sm font-semibold text-slate-800 dark:text-slate-100">{credit.product_name}</div>
               <span className={`rounded-full px-3 py-1 text-xs font-semibold ${
                 credit.status === "unclaimed"
-                  ? "bg-emerald-100 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400"
+                  ? "bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400"
                   : credit.status === "claimed"
-                  ? "bg-sky-100 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400"
-                  : "bg-red-100 dark:bg-red-950/40 text-red-600 dark:text-red-400"
+                  ? "bg-sky-100 dark:bg-sky-950/40 text-sky-700 dark:text-sky-400"
+                  : "bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-400"
               }`}>
                 {t(STATUS_LABEL[credit.status])}
               </span>
             </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400 font-mono">{credit.credit_code}</div>
+            <div className="text-xs text-slate-600 dark:text-slate-300 font-mono">{credit.credit_code}</div>
             <div className="flex items-center justify-between text-sm">
-              <div className="space-y-0.5 text-slate-500 dark:text-slate-400">
+              <div className="space-y-0.5 text-slate-600 dark:text-slate-300">
                 <div>{t("creditflow.client")}: <span className="text-slate-700 dark:text-slate-300">{credit.client_name}</span></div>
                 <div>{t("creditflow.expiry")}: <span className="text-slate-700 dark:text-slate-300">{credit.expiry_date?.split("T")[0] ?? "—"}</span></div>
               </div>
               <div className="text-right">
-                <div className="text-xs text-slate-400 dark:text-slate-500">{t("creditflow.amount")}</div>
+                <div className="text-xs text-slate-600 dark:text-slate-300">{t("creditflow.amount")}</div>
                 <div className="text-xl font-bold text-slate-800 dark:text-slate-100">{formatPrice(credit.amount)}</div>
               </div>
             </div>
@@ -195,7 +195,7 @@ export default function CreditProcessModal({ onClose, onClaimed }: Props) {
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 rounded-2xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-medium py-3 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            className="flex-1 rounded-2xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium py-3 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
           >
             {t("common.cancel")}
           </button>
@@ -203,7 +203,7 @@ export default function CreditProcessModal({ onClose, onClaimed }: Props) {
             type="button"
             onClick={handleProcess}
             disabled={!credit || credit.status !== "unclaimed" || processing}
-            className="flex-1 rounded-2xl bg-sky-600 hover:bg-sky-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 transition-colors"
+            className="flex-1 rounded-2xl bg-sky-700 hover:bg-sky-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 transition-colors"
           >
             {processing ? t("creditflow.processing") : t("creditflow.process")}
           </button>
