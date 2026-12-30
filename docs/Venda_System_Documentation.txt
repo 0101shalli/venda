@@ -1,7 +1,7 @@
 VENDA - GENERAL STORE INVENTORY MANAGEMENT SYSTEM
 SYSTEM DOCUMENTATION
 Version 1.0
-Last updated: 29 December 2026
+Last updated: 30 December 2026
 
 ===============================================================================
 CONTENTS
@@ -31,10 +31,11 @@ CONTENTS
 1. OVERVIEW
 ===============================================================================
 
-Venda is a local-first retail store management system for general stores. It
-combines a point-of-sale terminal, inventory management, sales analytics,
-customer lending, store credit, user management, receipt printing, barcode
-scanning, and mobile money payment support in one application.
+Venda, powered by Shalli, is a local-first retail store management system for
+general stores. It combines a point-of-sale terminal, inventory management,
+sales analytics, customer lending, store credit, user management, receipt
+printing, barcode scanning, and mobile money payment support in one
+application.
 
 The system is made of:
 
@@ -177,6 +178,8 @@ Repository root:
   venda/frontend/src/components/  Reusable UI components
   venda/frontend/src/context/ Theme, language, and currency providers
   venda/frontend/src/i18n/    English/French translations
+  venda/frontend/public/      Icons of the system
+  venda/venda.ico             Icon of the Windows program
   venda/frontend/dist/        Built frontend (generated)
   venda/dist/                 Desktop executables and packages (generated)
   .github/workflows/          Desktop build CI workflow
@@ -533,7 +536,8 @@ Recommended use:
 - Database export/import, reset database, reset products, reset sales.
 - Product and sales import/export.
 - Mobile payment gateway configuration.
-- Theme and language preferences.
+- Theme and language preferences. The theme chosen here is used whatever the
+  theme of the computer.
 
 9.8 Printed documents
 
