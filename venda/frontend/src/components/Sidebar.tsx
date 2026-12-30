@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
 import { useLanguage } from "../context/LanguageContext";
+import PoweredBy from "./PoweredBy";
 
 type SidebarProps = {
   role: string;
@@ -51,12 +52,7 @@ export default function Sidebar({ role, username, onLogout }: SidebarProps) {
             <img src={storeLogo} alt="Store logo" className="h-28 w-28 object-contain" />
           </div>
         ) : (
-          <div
-            className="h-32 w-32 rounded-3xl flex items-center justify-center text-white font-bold text-5xl shadow-md mb-4 shrink-0"
-            style={{ background: "var(--color-primary)" }}
-          >
-            {(displayName || "G")[0].toUpperCase()}
-          </div>
+          <img src="/icon.svg" alt="" className="h-32 w-32 mb-4 shrink-0" />
         )}
         <h1 className="text-2xl font-bold whitespace-nowrap" style={{ color: "var(--color-primary)" }}>
           {displayName}
@@ -85,7 +81,7 @@ export default function Sidebar({ role, username, onLogout }: SidebarProps) {
               }
               style={({ isActive }) => ({
                 backgroundColor: isActive ? "var(--color-primary)" : "transparent",
-                color: isActive ? (document.documentElement.classList.contains("dark") ? "#000" : "#fff") : "var(--color-text)",
+                color: isActive ? "var(--color-on-primary)" : "var(--color-text)",
               })}
             >
               {t(item.labelKey)}
@@ -104,6 +100,8 @@ export default function Sidebar({ role, username, onLogout }: SidebarProps) {
           </svg>
         </button>
       </nav>
+
+      <PoweredBy className="mt-4 border-t border-slate-200 dark:border-slate-700 pt-4" />
     </aside>
   );
 }

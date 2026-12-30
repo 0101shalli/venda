@@ -198,7 +198,7 @@ exec "$HERE/Venda" "$@"
         mode=0o755,
     )
     write_text_file(APP_DIR / "README.txt", (
-        "Venda - General Store IMS\n\n"
+        "Venda - Powered by Shalli\n\n"
         "Keep all the files of this folder together. To start Venda:\n"
         "  ./venda.sh\n\n"
         "It opens in your web browser. Press Ctrl+C in the terminal to stop it.\n"
@@ -218,7 +218,7 @@ start "" "%~dp0Venda.exe" %*
         newline="\r\n",
     )
     write_text_file(APP_DIR / "README.txt", (
-        "Venda - General Store IMS\n\n"
+        "Venda - Powered by Shalli\n\n"
         "1. Extract the whole zip file first. Venda.exe does not work without the\n"
         "   _internal folder next to it.\n"
         "2. Double-click Venda.exe. For a desktop icon, right-click it and choose\n"

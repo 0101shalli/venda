@@ -5147,7 +5147,7 @@ def start_desktop():
 
     if _desktop_backend_available():
         try:
-            webview.create_window("General Store IMS", url, width=1280, height=800)
+            webview.create_window("Venda - Powered by Shalli", url, width=1280, height=800)
             # Not private: the window must remember the language and the sign-in.
             webview.start(private_mode=False, storage_path=os.path.join(os.path.dirname(engine.url.database), "window"))
             return

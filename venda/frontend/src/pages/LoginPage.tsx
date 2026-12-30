@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { setAuth, AuthData } from "../services/auth";
 import { useLanguage } from "../context/LanguageContext";
+import PoweredBy from "../components/PoweredBy";
 import ScanToast from "../components/ScanToast";
 
 export default function LoginPage({ onSuccess }: { onSuccess: (data: AuthData) => void }) {
@@ -61,12 +62,10 @@ export default function LoginPage({ onSuccess }: { onSuccess: (data: AuthData) =
               <img src={storeLogo} alt="Store logo" className="h-36 w-36 object-contain" />
             </div>
           ) : (
-            <div className="h-40 w-40 rounded-3xl bg-slate-900 flex items-center justify-center text-white text-6xl font-bold mb-4 shadow-md">
-              {(storeName || "S")[0].toUpperCase()}
-            </div>
+            <img src="/icon.svg" alt="" className="mb-4 h-40 w-40" />
           )}
           <h1 className="text-2xl font-semibold text-slate-900">{storeName || "General Store"}</h1>
-          <p className="mt-1 text-sm text-slate-500">{t("login.title")}</p>
+          <p className="mt-1 text-sm text-slate-600">{t("login.title")}</p>
         </div>
         <form onSubmit={handleSubmit} className="space-y-5">
           <label className="block">
@@ -88,11 +87,12 @@ export default function LoginPage({ onSuccess }: { onSuccess: (data: AuthData) =
               required
             />
           </label>
-          {error && <div className="text-sm text-rose-600">{error}</div>}
-          <button className="w-full rounded-2xl bg-slate-900 px-4 py-3 text-white hover:bg-slate-700" type="submit">
+          {error && <div className="text-sm text-rose-700 dark:text-rose-400">{error}</div>}
+          <button className="w-full rounded-2xl bg-slate-900 px-4 py-3 text-white hover:bg-slate-700 dark:bg-sky-700 dark:hover:bg-sky-800" type="submit">
             {t("login.signin")}
           </button>
         </form>
+        <PoweredBy className="mt-8" />
         {toast && <ScanToast message={toast} type="error" onDismiss={() => setToast(null)} duration={5000} />}
       </div>
     </div>

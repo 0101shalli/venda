@@ -43,6 +43,7 @@ exe = EXE(
     a.scripts,
     exclude_binaries=True,
     name="Venda",
+    icon=str(ROOT / "venda.ico") if IS_WINDOWS else None,
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
