@@ -1,3 +1,4 @@
+import InvoiceQr from "../components/InvoiceQr";
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { useCurrency } from "../context/CurrencyContext";
 import { useLanguage } from "../context/LanguageContext";
@@ -41,8 +42,8 @@ function OrderItemsModal({ order, onClose }: { order: Order; onClose: () => void
     setPrinting(true);
     try {
       await printReceipt({
+        invoice: order.invoice_number,
         info: [
-          [t("orders.reference"), order.invoice_number],
           [t("orders.date"), formatDateTime(order.timestamp)],
           [t("orders.cashier"), order.cashier_name],
           [t("orders.payment"), paymentLabel(t, order.payment_method)],
@@ -58,6 +59,7 @@ function OrderItemsModal({ order, onClose }: { order: Order; onClose: () => void
           };
         }),
         totals: [[t("orders.total"), formatPrice(order.total_amount)]],
+        footer: t("sales.thankyou"),
       });
     } catch (err: any) {
       alert(`${t("sales.receiptnotprinted")}: ${err.message}`);
@@ -94,8 +96,9 @@ function OrderItemsModal({ order, onClose }: { order: Order; onClose: () => void
 
         <div className="mb-4 grid grid-cols-2 gap-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-4 text-sm">
           <div>
-            <p className="text-xs text-slate-600">{t("orders.reference")}</p>
+            <p className="text-xs text-slate-600">{t("sales.invoice")}</p>
             <p className="font-mono font-semibold text-slate-800 dark:text-white">{order.invoice_number}</p>
+            <InvoiceQr number={order.invoice_number} />
           </div>
           <div>
             <p className="text-xs text-slate-600">{t("orders.payment")}</p>

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import BarcodeScanner, { ProductInfo } from "../components/BarcodeScanner";
+import InvoiceQr from "../components/InvoiceQr";
 import ScanToast from "../components/ScanToast";
 import { useCurrency } from "../context/CurrencyContext";
 import { useLanguage } from "../context/LanguageContext";
@@ -502,12 +503,19 @@ function BargainModal({
 function CartRow({
   item,
   bargainEnabled,
+  typedQty,
+  onKeyDown,
+  onBlur,
   onQtyChange,
   onRemove,
   onBargain,
 }: {
   item: CartItem;
   bargainEnabled: boolean;
+  /** Digits typed on this row and not applied yet. */
+  typedQty: string | null;
+  onKeyDown: (e: ReactKeyboardEvent<HTMLDivElement>, item: CartItem) => void;
+  onBlur: () => void;
   onQtyChange: (id: number, qty: number) => void;
   onRemove: (id: number) => void;
   onBargain: (item: CartItem) => void;
@@ -519,7 +527,15 @@ function CartRow({
   const packs = bulkUnits(item);
   const showBulk = item.bulk_enabled && packs > 0;
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3">
+    <div
+      data-cart-row={item.id}
+      tabIndex={0}
+      role="group"
+      aria-label={`${item.name}, ${item.quantity}`}
+      onKeyDown={(e) => onKeyDown(e, item)}
+      onBlur={onBlur}
+      className="flex cursor-pointer items-center gap-3 rounded-2xl border border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500 dark:focus:border-sky-400 dark:focus:ring-sky-400"
+    >
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <p className="truncate text-sm font-semibold text-slate-800 dark:text-white">{item.name}</p>
@@ -560,7 +576,13 @@ function CartRow({
             <path strokeLinecap="round" strokeLinejoin="round" d="M19 12H5" />
           </svg>
         </button>
-        <span className="w-8 text-center text-sm font-bold text-slate-800 dark:text-white">{item.quantity}</span>
+        <span
+          className={`min-w-8 px-1 text-center text-sm font-bold ${
+            typedQty !== null ? "rounded bg-indigo-600 text-white dark:bg-sky-700" : "text-slate-800 dark:text-white"
+          }`}
+        >
+          {typedQty ?? item.quantity}
+        </span>
         <button
           id={`qty-up-${item.id}`}
           type="button"
@@ -1135,6 +1157,7 @@ export default function SalesTerminal() {
   const storeName = savedStoreName || t("settings.defaultstore").toUpperCase();
   const [storeDescription, setStoreDescription] = useState("");
   const [storeIdNumber, setStoreIdNumber] = useState("");
+  const [storeFooterText, setStoreFooterText] = useState("");
   const [storeLogo, setStoreLogo] = useState("");
   const [storeContact1, setStoreContact1] = useState("");
   const [storeContact2, setStoreContact2] = useState("");
@@ -1182,6 +1205,7 @@ export default function SalesTerminal() {
         if (settings.store_name && settings.store_name.trim()) setStoreName(settings.store_name.trim());
         setStoreDescription(settings.store_description || "");
         setStoreIdNumber(settings.store_id_number || "");
+        setStoreFooterText(settings.store_footer_text || "");
         if (settings.store_logo) setStoreLogo(settings.store_logo);
         if (settings.store_contact1) setStoreContact1(settings.store_contact1);
         if (settings.store_contact2) setStoreContact2(settings.store_contact2);
@@ -1217,8 +1241,99 @@ export default function SalesTerminal() {
     });
   }, []);
 
+  // Quantity being typed on the selected cart row. The selected row is simply
+  // the one with the keyboard focus.
+  const [typed, setTyped] = useState<{ id: number; digits: string } | null>(null);
+  const typedRef = useRef<{ id: number; digits: string } | null>(null);
+  const typedTimer = useRef<number | undefined>(undefined);
+  const lastDigitAt = useRef(0);
+
+  const storeTyped = (value: { id: number; digits: string } | null) => {
+    window.clearTimeout(typedTimer.current);
+    typedRef.current = value;
+    setTyped(value);
+  };
+  const dropTypedQty = () => storeTyped(null);
+  const applyTypedQty = () => {
+    const pending = typedRef.current;
+    if (!pending) return;
+    storeTyped(null);
+    const qty = Number(pending.digits);
+    if (qty > 0) setCart((prev) => prev.map((i) => (i.id === pending.id ? { ...i, quantity: qty } : i)));
+  };
+  useEffect(() => () => window.clearTimeout(typedTimer.current), []);
+
+  const cartRows = () => Array.from(document.querySelectorAll<HTMLElement>("[data-cart-row]"));
+
+  /** Select the next (1) or previous (-1) row; from elsewhere, the first or the last. */
+  const moveCartSelection = (step: 1 | -1) => {
+    const rows = cartRows();
+    if (!rows.length) return;
+    const at = rows.findIndex((row) => row.contains(document.activeElement));
+    const next = at < 0 ? (step > 0 ? 0 : rows.length - 1) : (at + step + rows.length) % rows.length;
+    rows[next].focus();
+    rows[next].scrollIntoView({ block: "nearest" });
+  };
+
+  const handleCartKey = (e: ReactKeyboardEvent<HTMLDivElement>, item: CartItem) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const onButton = e.target !== e.currentTarget;
+    if (onButton && (e.key === "Enter" || e.key === " ")) return; // presses the button
+    if (/^[0-9]$/.test(e.key)) {
+      lastDigitAt.current = Date.now();
+      const digits = ((typedRef.current?.id === item.id ? typedRef.current.digits : "") + e.key).replace(/^0+/, "");
+      if (digits.length > 5) return;
+      storeTyped(digits ? { id: item.id, digits } : null);
+      typedTimer.current = window.setTimeout(applyTypedQty, 1000);
+    } else if (e.key === "Backspace" && typedRef.current) {
+      const digits = typedRef.current.digits.slice(0, -1);
+      storeTyped(digits ? { id: item.id, digits } : null);
+      if (digits) typedTimer.current = window.setTimeout(applyTypedQty, 1000);
+    } else if (e.key === "+" || e.key === "=" || e.key === "-") {
+      applyTypedQty();
+      const step = e.key === "-" ? -1 : 1;
+      // Never below 1: a key held down must not remove the item.
+      setCart((prev) => prev.map((i) => (i.id === item.id ? { ...i, quantity: Math.max(1, i.quantity + step) } : i)));
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      moveCartSelection(e.key === "ArrowDown" ? 1 : -1);
+    } else if (e.key === "Enter") {
+      // Nobody presses Enter this fast: it is the end of an interrupted scan.
+      if (Date.now() - lastDigitAt.current < 40) dropTypedQty();
+      else applyTypedQty();
+    } else if (e.key === "Escape") {
+      if (typedRef.current) dropTypedQty();
+      else (document.activeElement as HTMLElement | null)?.blur();
+    } else if (e.key === "Delete") {
+      dropTypedQty();
+      const rows = cartRows();
+      const at = rows.indexOf(e.currentTarget);
+      (rows[at + 1] ?? rows[at - 1])?.focus();
+      setCart((prev) => prev.filter((i) => i.id !== item.id));
+    } else {
+      return;
+    }
+    e.preventDefault();
+  };
+
+  // Ctrl+Up / Ctrl+Down select a cart row from anywhere on the page, also while
+  // typing in the search box.
+  const dialogOpen = !!bargainItem || showLendModal || momoModalOpen;
+  useEffect(() => {
+    if (dialogOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.ctrlKey || e.altKey || e.shiftKey || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
+      if (!cartRows().length) return;
+      e.preventDefault();
+      e.stopPropagation();
+      moveCartSelection(e.key === "ArrowDown" ? 1 : -1);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [dialogOpen]);
+
   const scanBarcode = useCallback(
     async (code: string) => {
+      dropTypedQty(); // the first digit of a scan looks like a typed quantity
       const trimmed = code.trim();
       if (!trimmed) return;
       try {
@@ -1240,7 +1355,10 @@ export default function SalesTerminal() {
   // listen for their fast key bursts for as long as the sales page is open.
   useKeyboardScanner({
     onBarcode: scanBarcode,
-    onNoBarcode: () => showToast("error", t("sales.nobarcodedetected")),
+    onNoBarcode: () => {
+      dropTypedQty();
+      showToast("error", t("sales.nobarcodedetected"));
+    },
     captureRef: barcodeInputRef,
   });
 
@@ -1373,8 +1491,8 @@ export default function SalesTerminal() {
     setPrintingPreview(true);
     try {
       await printReceipt({
+        invoice: receiptPreview.invoice,
         info: [
-          [t("sales.invoice"), receiptPreview.invoice],
           [t("sales.date"), formatDateTime(receiptPreview.date)],
           [t("sales.cashier"), receiptPreview.cashierName || "N/A"],
           [t("sales.payment"), paymentLabel(t, receiptPreview.payment)],
@@ -1492,7 +1610,7 @@ export default function SalesTerminal() {
               </div>
               <div className="my-2 text-center">{"=".repeat(34)}</div>
               <div style={{ color: "var(--color-text-muted)" }}>
-                <div>{t("sales.invoice")}: {receiptPreview.invoice}</div>
+                <div className="font-bold">{t("sales.invoice")}: {receiptPreview.invoice}</div>
                 <div>{t("sales.date")}: {formatDateTime(receiptPreview.date)}</div>
                 <div>{t("sales.cashier")}: {receiptPreview.cashierName || "N/A"}</div>
                 <div>{t("sales.payment")}: {paymentLabel(t, receiptPreview.payment)}</div>
@@ -1527,7 +1645,13 @@ export default function SalesTerminal() {
                 </div>
               )}
               <div className="my-2 text-center">{"=".repeat(34)}</div>
+              <InvoiceQr number={receiptPreview.invoice} />
               <div className="text-center font-bold">{t("sales.thankyou")}</div>
+              {storeFooterText && (
+                <div className="mt-2 whitespace-pre-line border-t border-dashed border-slate-300 dark:border-slate-600 pt-2 text-center">
+                  {storeFooterText}
+                </div>
+              )}
             </div>
           </div>
           <div className="px-4 pt-3">
@@ -1616,11 +1740,19 @@ export default function SalesTerminal() {
                     key={item.id}
                     item={item}
                     bargainEnabled={bargainEnabled}
+                    typedQty={typed?.id === item.id ? typed.digits : null}
+                    onKeyDown={handleCartKey}
+                    onBlur={applyTypedQty}
                     onQtyChange={changeQty}
                     onRemove={removeItem}
                     onBargain={setBargainItem}
                   />
                 ))}
+                <p className="px-1 pt-1 text-xs text-slate-600 dark:text-slate-300">
+                  <kbd className="rounded bg-slate-100 dark:bg-slate-800 px-1">Ctrl</kbd> + <kbd className="rounded bg-slate-100 dark:bg-slate-800 px-1">↑</kbd> <kbd className="rounded bg-slate-100 dark:bg-slate-800 px-1">↓</kbd> {t("sales.keys.select")}
+                  {" · "}<kbd className="rounded bg-slate-100 dark:bg-slate-800 px-1">+</kbd> <kbd className="rounded bg-slate-100 dark:bg-slate-800 px-1">-</kbd> {t("sales.keys.quantity")}
+                  {" · "}<kbd className="rounded bg-slate-100 dark:bg-slate-800 px-1">Del</kbd> {t("sales.keys.remove")}
+                </p>
               </div>
             )}
           </div>

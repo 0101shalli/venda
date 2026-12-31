@@ -59,7 +59,8 @@ export function useKeyboardScanner({
       if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA")) {
         const input = el as HTMLInputElement | HTMLTextAreaElement;
         if (savedValue !== null && input.value !== savedValue) {
-          input.value = savedValue;
+          // Through the prototype, or React does not notice the change.
+          Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")?.set?.call(input, savedValue);
           input.dispatchEvent(new Event("input", { bubbles: true }));
         }
       }
@@ -73,6 +74,7 @@ export function useKeyboardScanner({
     const onKeyDown = (e: KeyboardEvent) => {
       const cfg = cfgRef.current;
       if (!cfg.enabled) return;
+      if (e.repeat) return; // a key held down, not a scanner
 
       const active = document.activeElement;
       const targetEl = cfg.captureRef?.current ?? null;

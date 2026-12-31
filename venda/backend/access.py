@@ -55,6 +55,7 @@ _GROUPS = {
         POST /api/sales
         POST /api/sales/{sale_id}/receipt
         POST /api/print/receipt
+        GET  /api/invoice-qr
         POST /api/refunds
         GET  /api/credits
         GET  /api/credits/lookup

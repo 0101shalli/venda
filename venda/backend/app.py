@@ -30,6 +30,7 @@ from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from passlib.context import CryptContext
 from pydantic import BaseModel
+from sqlalchemy.orm import object_session
 from sqlmodel import delete, select, text
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -37,7 +38,7 @@ try:
     from .database import convert_venda2_db, create_db_and_tables, engine, get_session, is_venda2_db
     from .models import User, Product, Batch, InventoryTransaction, Sale, SaleItem, SystemSetting, UserSession, ActivityLog, StoreCredit, LendingAccount, BorrowCard, BorrowCardItem, PaymentGateway, PaymentTransaction, FinancialEntry
     from . import access, id_check, payments, print_text, validation
-    from .utils import build_labels, build_receipt, list_system_printers, print_receipt_with_timeout
+    from .utils import build_labels, build_receipt, qr_image, list_system_printers, print_receipt_with_timeout
 except (ImportError, SystemError):
     from database import convert_venda2_db, create_db_and_tables, engine, get_session, is_venda2_db
     from models import User, Product, Batch, InventoryTransaction, Sale, SaleItem, SystemSetting, UserSession, ActivityLog, StoreCredit, LendingAccount, BorrowCard, BorrowCardItem, PaymentGateway, PaymentTransaction, FinancialEntry
@@ -46,7 +47,7 @@ except (ImportError, SystemError):
     import payments
     import print_text
     import validation
-    from utils import build_labels, build_receipt, list_system_printers, print_receipt_with_timeout
+    from utils import build_labels, build_receipt, qr_image, list_system_printers, print_receipt_with_timeout
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
@@ -405,6 +406,7 @@ def startup_event() -> None:
                     start_date DATETIME,
                     end_date DATETIME,
                     payment_schedule TEXT,
+                    sale_invoice TEXT,
                     created_by INTEGER,
                     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -426,6 +428,7 @@ def startup_event() -> None:
                 "late_fee_applied": "BOOLEAN DEFAULT 0",
                 "cancelled_at": "DATETIME",
                 "paid_at": "DATETIME",
+                "sale_invoice": "TEXT",
             }
             for col_name, col_def in bc_new.items():
                 if col_name not in bc_cols:
@@ -470,6 +473,7 @@ def startup_event() -> None:
             "store_name": "",
             "store_description": "",
             "store_id_number": "",
+            "store_footer_text": print_text.DEFAULT_FOOTER,
             "store_logo": "",
             "store_contact1": "",
             "store_contact2": "",
@@ -706,6 +710,7 @@ def get_settings(request: Request):
         store_name = _get_setting(session, "store_name") or ""
         store_description = _get_setting(session, "store_description") or ""
         store_id_number = _get_setting(session, "store_id_number") or ""
+        store_footer_text = _get_setting(session, "store_footer_text") or ""
         store_logo = _get_setting(session, "store_logo") or ""
         store_contact1 = _get_setting(session, "store_contact1") or ""
         store_contact2 = _get_setting(session, "store_contact2") or ""
@@ -727,6 +732,7 @@ def get_settings(request: Request):
         "store_name": store_name,
         "store_description": store_description,
         "store_id_number": store_id_number,
+        "store_footer_text": store_footer_text,
         "store_logo": store_logo,
         "store_contact1": store_contact1,
         "store_contact2": store_contact2,
@@ -757,6 +763,8 @@ def update_settings(request: Request, body: dict):
     for field, limit, label in (("store_description", 200, "Store description"), ("store_id_number", 50, "Shop ID number")):
         if field in body:
             body[field] = validation.clean_line(body[field], limit, label)
+    if "store_footer_text" in body:
+        body["store_footer_text"] = validation.clean_lines(body["store_footer_text"], 300, "Receipt footer text")
     if "printer_type" in body and body["printer_type"] not in PRINTER_TYPES:
         raise HTTPException(status_code=400, detail="Unknown printer type")
     with get_session() as session:
@@ -771,7 +779,7 @@ def update_settings(request: Request, body: dict):
             _set_setting(session, "card_button_disabled", str(body["card_button_disabled"]))
         if "store_name" in body:
             _set_setting(session, "store_name", str(body["store_name"]))
-        for field in ("store_description", "store_id_number"):
+        for field in ("store_description", "store_id_number", "store_footer_text"):
             if field in body:
                 _set_setting(session, field, body[field])
         if "store_logo" in body:
@@ -1787,10 +1795,12 @@ def _print_receipt(receipt: dict, lang: str, printer: tuple[str, str] | None = N
                     setting("store_website"),
                 ) if v
             ],
+            "footer": setting("store_footer_text") if receipt.get("store_footer", True) else "",
         }
         printer_type, printer_device = printer or (setting("printer_type") or "system", setting("printer_device"))
 
     # Printing takes seconds, so the database session is closed by now.
+    receipt = {**receipt, "invoice_label": print_text.TEXT[lang]["invoice"]}
     result = print_receipt_with_timeout(build_receipt(store, receipt), printer_type, printer_device)
     if not result["success"]:
         raise HTTPException(status_code=503, detail=result["error"])
@@ -1856,17 +1866,27 @@ class ReceiptItem(BaseModel):
 
 class ReceiptPrintRequest(BaseModel):
     title: str = ""
+    invoice: str = ""  # printed first, and as a QR code
     info: list[tuple[str, str]] = []
     items: list[ReceiptItem] = []
     totals: list[tuple[str, str]] = []
     barcode: str = ""
     footer: str = ""
+    store_footer: bool = True  # add the footer text of Settings
 
 
 @app.post("/api/print/receipt")
 def print_receipt(request: Request, body: ReceiptPrintRequest):
     _print_receipt(body.dict(), print_text.request_language(request))
     return {"message": "Receipt printed"}
+
+
+@app.get("/api/invoice-qr")
+def invoice_qr(number: str = Query(min_length=1, max_length=64)):
+    """QR code of an invoice number, for receipts shown on screen."""
+    image = io.BytesIO()
+    qr_image(number, 4).save(image, "PNG")
+    return {"image": "data:image/png;base64," + base64.b64encode(image.getvalue()).decode()}
 
 
 PRINTER_TYPES = ("system", "cups", "file", "network", "usb", "serial", "dummy")
@@ -1887,6 +1907,7 @@ def print_test_page(request: Request, body: PrinterTestRequest):
     t, money = print_text.TEXT[lang], print_text.money
     _print_receipt({
         "title": t["test_title"],
+        "invoice": "INV-0000000000000",
         "info": [
             [t["date"], print_text.date_time(datetime.now(), lang)],
             [t["printer"], device or t["default"]],
@@ -1935,8 +1956,8 @@ def print_sale_receipt(request: Request, sale_id: int):
         # Timestamps are stored in UTC; the customer expects local time.
         local_time = sale.timestamp.replace(tzinfo=timezone.utc).astimezone()
         receipt = {
+            "invoice": sale.invoice_number,
             "info": [
-                [t["invoice"], sale.invoice_number],
                 [t["date"], print_text.date_time(local_time, lang)],
                 [t["cashier"], cashier.username if cashier else t["none"]],
                 [t["payment"], print_text.payment(sale.payment_method, lang)],
@@ -2145,8 +2166,11 @@ def _credit_to_dict(c: StoreCredit) -> dict:
     is_expired = c.status == "unclaimed" and bool(c.expiry_date) and c.expiry_date < today
     if is_expired:
         status = "unavailable"
+    session = object_session(c)
+    sale = session.get(Sale, c.sale_id) if session and c.sale_id else None
     return {
         "id": c.id,
+        "sale_invoice": sale.invoice_number if sale else None,
         "credit_code": c.credit_code,
         "product_id": c.product_id,
         "product_barcode": c.product_barcode,
@@ -4721,7 +4745,7 @@ def get_borrow_card(card_id: int):
         items = session.exec(select(BorrowCardItem).where(BorrowCardItem.borrow_card_id == card.id)).all()
         acc = session.get(LendingAccount, card.lending_account_id)
         return {
-            "id": card.id, "card_code": card.card_code,
+            "id": card.id, "card_code": card.card_code, "sale_invoice": card.sale_invoice,
             "lending_account_id": card.lending_account_id,
             "borrower_name": acc.full_name if acc else "",
             "borrow_type": card.borrow_type, "status": card.status,
@@ -4912,6 +4936,7 @@ def _finalize_borrow_card_sale(session, card):
         payment_method="Sales Credit" if card.borrow_type == "sales_credit" else "Layaway",
         cashier_id=card.created_by or 1,
     )
+    card.sale_invoice = invoice
     session.add(sale)
     session.flush()
     for it in items:
@@ -5053,6 +5078,7 @@ def self_check() -> int:
     def qr_code():
         import qrcode
         qrcode.make("Venda").save(io.BytesIO())
+        qr_image("INV-1").save(io.BytesIO(), "PNG")
 
     def encryption():
         assert payments.decrypt_secret(payments.encrypt_secret("Venda")) == "Venda"

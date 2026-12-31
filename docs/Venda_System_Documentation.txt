@@ -451,7 +451,9 @@ Recommended use:
 - Add products to the cart manually or by scanning.
 - Hardware barcode scanner support using keyboard-wedge input.
 - Camera/webcam barcode scanning using html5-qrcode.
-- Adjust quantities and remove items.
+- Adjust quantities and remove items, with the mouse or the keyboard: Ctrl+Up
+  and Ctrl+Down select an item, + and - or a typed number set its quantity, and
+  Delete removes it.
 - Bargain pricing when enabled for a product and in settings.
 - Bulk pricing when configured for a product.
 - Payment by cash or mobile money. Managers and admins can also lend the cart
@@ -540,10 +542,10 @@ Every user has the personal profile, theme, and language. The other sections are
 for admins only.
 
 - Personal profile: full name, email, bio, profile image, social links.
-- Store profile: store name, description, unique ID number, logo, contact
-  numbers, email, website, location. The description and ID number print
-  directly under the store name on receipts and documents, which use the
-  current app language.
+- Store profile: store name, description, unique ID number, receipt footer
+  text, logo, contact numbers, email, website, location. The description and ID
+  number print directly under the store name on receipts and documents, which
+  use the current app language.
 - Receipt printing toggle.
 - Mobile money button toggle.
 - Printer selection and test page.
@@ -569,6 +571,12 @@ including dates and amounts.
 Each document shows, directly under the store name, the store description and
 the unique ID number entered in Settings > Store Branding. Empty fields are
 left out.
+
+Sale receipts show the invoice number as text and as a QR code. Store credits
+show the number of the original sale, and borrow cards the number of the sale
+recorded once they are fully paid. The thank-you message is followed by the
+receipt footer text of Settings > Store Branding, which is the same in both
+languages. Store credits leave this text out.
 
 9.9 Mobile payments
 
@@ -613,6 +621,8 @@ Key system settings stored in the database:
   store_name                  Store display name
   store_description           Text under the store name on documents (200 max.)
   store_id_number             Shop unique ID number on documents (50 max.)
+  store_footer_text           Text at the end of receipts (300 max.); the
+                              default is in English and French
   store_logo                  Store logo as a data URL
   store_contact1              Primary contact number
   store_contact2              Secondary contact number
@@ -680,8 +690,8 @@ The main SQLModel tables are:
 
   BorrowCard
       Card code, account, borrow type, status, total amount, downpayment,
-      amount paid, late fee, duration, installments, payment schedule, and
-      dates.
+      amount paid, late fee, duration, installments, payment schedule,
+      invoice number of the final sale, and dates.
 
   BorrowCardItem
       Borrow card reference, product, quantity, unit price, and subtotal.
@@ -738,6 +748,7 @@ Main route groups:
       POST /api/print/test
       POST /api/print/receipt
       POST /api/print/labels
+      GET  /api/invoice-qr
       POST /api/sales/{sale_id}/receipt
 
   Settings

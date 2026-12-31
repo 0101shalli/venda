@@ -93,6 +93,38 @@ def _two_columns(left: str, right: str) -> str:
     return "".join(l + "\n" for l in textwrap.wrap(left, RECEIPT_COLUMNS)) + right.rjust(RECEIPT_COLUMNS) + "\n"
 
 
+def _raster(page) -> bytes:
+    """An ESC/POS raster image from a greyscale PIL image."""
+    from PIL import Image
+
+    width = (page.width + 7) // 8
+    # In ESC/POS a set bit is black; in PIL mode "1" it is white.
+    canvas = Image.new("L", (width * 8, page.height), 255)
+    canvas.paste(page, (0, 0))
+    bits = bytes(b ^ 0xFF for b in canvas.convert("1").tobytes())
+    return b"\x1dv0\x00" + width.to_bytes(2, "little") + page.height.to_bytes(2, "little") + bits + b"\n"
+
+
+def qr_image(value: str, dots: int = 6):
+    """QR code of `value` as a greyscale PIL image."""
+    import qrcode
+
+    code = qrcode.QRCode(box_size=dots, border=2)
+    code.add_data(value)
+    return code.make_image().convert("L")
+
+
+def _qr_bytes(value: str) -> bytes:
+    """QR code sent as an image, because not every printer can draw one itself."""
+    value = _printable(value)
+    if not value:
+        return b""
+    try:
+        return _raster(qr_image(value))
+    except Exception:
+        return b""  # the number is also printed as text
+
+
 def _logo_bytes(data_url: str) -> bytes:
     """Convert the stored logo (data URL) to an ESC/POS raster image."""
     if not data_url:
@@ -105,12 +137,7 @@ def _logo_bytes(data_url: str) -> bytes:
         page.alpha_composite(image)
         page = page.convert("L")
         page.thumbnail(RECEIPT_LOGO_DOTS)
-        width = (page.width + 7) // 8
-        # In ESC/POS a set bit is black; in PIL mode "1" it is white.
-        canvas = Image.new("L", (width * 8, page.height), 255)
-        canvas.paste(page, (0, 0))
-        bits = bytes(b ^ 0xFF for b in canvas.convert("1").tobytes())
-        return b"\x1dv0\x00" + width.to_bytes(2, "little") + page.height.to_bytes(2, "little") + bits + b"\n"
+        return _raster(page)
     except Exception:
         return b""  # a broken logo must not stop the receipt
 
@@ -118,8 +145,9 @@ def _logo_bytes(data_url: str) -> bytes:
 def build_receipt(store: dict, receipt: dict) -> bytes:
     """Lay out a receipt as ESC/POS bytes for an 80 mm thermal printer.
 
-    ``store``   : name, identity (lines under the name), logo (data URL), contacts (list of str)
-    ``receipt`` : title, info [[label, value]], items [{name, detail, total}],
+    ``store``   : name, identity (lines under the name), logo (data URL), contacts (list of str),
+                  footer (text under the receipt's own footer)
+    ``receipt`` : title, invoice (also printed as a QR code), invoice_label, info [[label, value]], items [{name, detail, total}],
                   totals [[label, value]] (first one is emphasised), barcode, footer
     """
     out = bytearray(_ESC_INIT)
@@ -146,6 +174,10 @@ def build_receipt(store: dict, receipt: dict) -> bytes:
         out += _ESC_BOLD_OFF
     out += _ESC_LEFT + rule
 
+    if receipt.get("invoice"):
+        out += _ESC_BOLD_ON
+        text(_two_columns(f"{receipt.get('invoice_label') or 'Invoice No.'}:", receipt["invoice"]))
+        out += _ESC_BOLD_OFF
     for label, value in receipt.get("info") or []:
         text(_two_columns(f"{label}:", value))
     if receipt.get("items"):
@@ -166,8 +198,17 @@ def build_receipt(store: dict, receipt: dict) -> bytes:
     out += rule + _ESC_CENTER
 
     out += _barcode_bytes(receipt.get("barcode") or "")
+    if receipt.get("invoice"):
+        out += _qr_bytes(receipt["invoice"])
+        wrapped(receipt["invoice"])
     if receipt.get("footer"):
+        out += _ESC_BOLD_ON
         wrapped(receipt["footer"])
+        out += _ESC_BOLD_OFF
+    if store.get("footer"):
+        out += rule
+        for line in store["footer"].splitlines():
+            wrapped(line)
     out += b"\n" + _ESC_LEFT + _ESC_FEED_AND_CUT
     return bytes(out)
 

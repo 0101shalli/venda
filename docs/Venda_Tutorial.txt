@@ -128,6 +128,9 @@ Step 3. In Store Branding, enter:
   - Store name
   - Store description, for example "Phones and accessories" (optional)
   - Shop unique identification number, for example the tax number (optional)
+  - Receipt footer text, printed under the thank-you message. It starts as
+    "Goods sold are neither exchanged nor returnable." in English and French.
+    Change it as you like, or empty it to print nothing
   - Contact 1 and Contact 2
   - Email, website, and location
   - Store logo
@@ -277,7 +280,14 @@ Step 2. Find a product by:
 
 Step 3. The product is added to the cart. Expired products cannot be sold.
 
-Step 4. Adjust quantities as needed, or remove items.
+Step 4. Adjust quantities as needed, or remove items. With the keyboard:
+
+  - Ctrl+Down or Ctrl+Up: select an item. Then Up and Down move to the others
+  - + or -: add or take away one
+  - Type a number: set the quantity. It is applied after one second, or at once
+    with Enter
+  - Delete: remove the item
+  - Esc: cancel the number being typed, or leave the list
 
 Step 5. If bargaining is enabled for the product, use Bargain to agree on a
 price. Automatic bargaining is for all users; managers can also type a price.
@@ -297,7 +307,7 @@ Step 8. Complete the sale with one of these buttons:
 
 Step 9. If receipt printing is enabled, the receipt is printed after the sale is
 saved. If the printer fails, the sale is still recorded; print the receipt
-again from Orders.
+again from Orders. The receipt shows the invoice number and its QR code.
 
 
 ===============================================================================

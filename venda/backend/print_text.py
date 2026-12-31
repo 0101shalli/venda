@@ -4,10 +4,16 @@ The browser sends the language it is set to with every request (X-Lang), so a
 document is printed in the language in use at that moment.
 """
 
+# Under the thank-you message of receipts until the shop changes it in Settings.
+DEFAULT_FOOTER = (
+    "Goods sold are neither exchanged nor returnable.\n"
+    "Les marchandises vendues ne sont ni échangées ni reprises."
+)
+
 TEXT = {
     "en": {
         "store": "General Store", "id_number": "Unique ID No.",
-        "invoice": "Invoice", "date": "Date", "cashier": "Cashier", "payment": "Payment",
+        "invoice": "Invoice No.", "date": "Date", "cashier": "Cashier", "payment": "Payment",
         "total": "TOTAL", "thanks": "THANK YOU!", "bulk": "BULK", "item": "Item", "none": "N/A",
         "test_title": "PRINTER TEST", "printer": "Printer", "default": "Default", "user": "User",
         "test_item": "Sample item", "test_footer": "If you can read this, the printer works.",
@@ -19,7 +25,7 @@ TEXT = {
     },
     "fr": {
         "store": "Magasin Général", "id_number": "N° d'identifiant unique",
-        "invoice": "Facture", "date": "Date", "cashier": "Caissier", "payment": "Paiement",
+        "invoice": "Facture N°", "date": "Date", "cashier": "Caissier", "payment": "Paiement",
         "total": "TOTAL", "thanks": "MERCI !", "bulk": "GROS", "item": "Article", "none": "N/D",
         "test_title": "TEST D'IMPRESSION", "printer": "Imprimante", "default": "Par défaut", "user": "Utilisateur",
         "test_item": "Article d'exemple", "test_footer": "Si vous pouvez lire ceci, l'imprimante fonctionne.",
