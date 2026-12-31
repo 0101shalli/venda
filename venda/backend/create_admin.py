@@ -37,7 +37,7 @@ except Exception as exc:
     sys.exit(2)
 
 
-pwd_context = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")  # as in app.py
 
 
 def create_admin(username: str, password: str) -> None:
