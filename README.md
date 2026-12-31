@@ -10,7 +10,7 @@ cd venda
 ./run.sh
 ```
 
-Open `http://localhost:3000` and sign in with `admin` / `admin123`. You will be asked to change the password on first login.
+Open `http://localhost:3000` and sign in with `admin` / `admin123`. You will be asked to change the password on first login. Then create a Manager 1 account in User Management: sales are locked until one exists.
 
 ## Documentation
 

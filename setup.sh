@@ -244,6 +244,7 @@ printf 'First login:\n'
 printf '  Username: admin\n'
 printf '  Password: admin123\n'
 printf '  You will be asked to change this password on first login.\n'
+printf '  Then create a Manager 1 account: sales are locked until one exists.\n'
 printf '\n'
 printf 'Database directory:\n'
 printf '  %s\n' "$DATA_DIR"

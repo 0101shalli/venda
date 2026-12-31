@@ -1,7 +1,7 @@
 VENDA - GENERAL STORE INVENTORY MANAGEMENT SYSTEM
 SYSTEM DOCUMENTATION
 Version 1.0
-Last updated: 30 December 2026
+Last updated: 31 December 2026
 
 ===============================================================================
 CONTENTS
@@ -70,7 +70,7 @@ Optional for desktop builds:
 - PyInstaller 6 or newer. The build script installs it automatically.
 - On Linux, the package opens the app in the default browser. On Windows it
   opens its own window if the Microsoft Edge WebView2 Runtime is installed
-  (it is part of Windows 11), otherwise the default browser.
+  (it is part of Windows 11) and works, otherwise the default browser.
 - Windows desktop builds must be created on Windows or through the GitHub
   Actions workflow. PyInstaller does not cross-compile.
 
@@ -141,7 +141,11 @@ Optional hardware:
   Node.js are not needed on the computer that runs it.
 - The build script starts the finished package and tests it (see 15.3).
 - On Windows, the package opens a desktop window, or the default browser if
-  the WebView2 Runtime is missing. On Linux it opens the default browser.
+  the WebView2 Runtime is missing or the window is still empty after 30
+  seconds. On Linux it opens the default browser.
+- The Windows window keeps its cache, sign-in, theme, and language in
+  %LOCALAPPDATA%\GeneralStoreIMS\window (or in STORE_DB_PATH if it is set). It
+  runs without graphics acceleration, because faulty drivers can leave it white.
 - Build output: venda/dist/
 
 
@@ -277,6 +281,9 @@ Data directory:
   VENDA_NO_WINDOW
       If set to 1, the packaged app runs without opening a window or browser.
 
+  WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
+      Options for the Windows window. Venda uses --disable-gpu if it is not set.
+
   XDG_CONFIG_HOME
       Standard Linux configuration directory override.
 
@@ -387,6 +394,10 @@ The account is marked for first-login password change. After signing in, the
 frontend displays a forced password-change dialog. Change the password before
 using the system.
 
+Then create a Manager 1 account in User Management. The Sales Terminal stays
+locked ("System Not Configured") until one exists. The system currency is chosen
+in that form.
+
 Security recommendation: change the default password immediately and create
 separate accounts for each staff member. Do not share the admin account.
 
@@ -435,27 +446,29 @@ Recommended use:
 
 9.1 Sales Terminal (/sales)
 
-- Search products by name, barcode, category, or SKU.
+- Locked until a Manager 1 account exists.
+- Search products by name or barcode.
 - Add products to the cart manually or by scanning.
 - Hardware barcode scanner support using keyboard-wedge input.
 - Camera/webcam barcode scanning using html5-qrcode.
 - Adjust quantities and remove items.
 - Bargain pricing when enabled for a product and in settings.
 - Bulk pricing when configured for a product.
-- Cash, card, mobile money, and other payment methods.
+- Payment by cash or mobile money. Managers and admins can also lend the cart
+  as sales credit or layaway when lending is enabled.
 - Cash tendering/change calculation when enabled.
 - Receipt generation and optional ESC/POS printing. The receipt prints after
   the sale is saved, so a slow printer does not delay checkout.
-- Refund processing when the refund feature is enabled.
-- Store credit creation and redemption.
-- Customer/order metadata where applicable.
 
 9.2 Orders (/orders)
 
 - Displays sales grouped by order/sale.
 - Shows item SKU/barcode, category, unit price, quantity, and line total.
 - Shows order timestamp and cashier information.
-- Supports searching and reviewing past transactions.
+- Search by invoice number or cashier, and printing of past receipts.
+- Refunds of refundable products as store credit, in full or in part, when the
+  refund feature is enabled.
+- Store credits: use (Credit Process), list, print, and cancel (View Credit).
 - Supports keyboard navigation for faster review.
 
 9.3 Inventory (/inventory)
@@ -467,11 +480,10 @@ Recommended use:
 - Supplier name, email, phone, and warehouse location.
 - Batch tracking with manufacturing and expiry dates.
 - Expiry warnings and expired/soon-expired states.
-- Stock adjustments with inventory transaction history.
+- Stock changes made by editing a product are recorded as inventory
+  transactions, as are sales and refunds.
 - Product sales history.
-- Bulk profit updates and per-product profit updates.
-- Barcode label printing, on A4 sheets or on the POS printer.
-- Import/export of products.
+- Barcode label printing, on A4 sheets, as PDF, or on the POS printer.
 
 9.4 Analytics (/analytics)
 
@@ -481,10 +493,9 @@ Recommended use:
 - Daily peak-hour analysis.
 - Seasonal sales analysis.
 - Weekly inventory visualization.
-- Detailed analytics endpoint for richer dashboards.
-- Period selection such as daily, monthly, yearly, and historical.
+- The overview uses fixed periods, such as today and the last 7 or 30 days.
 - Financial reports: income statement, balance sheet, cash flow,
-  profitability, and receivables, for a chosen period.
+  profitability, inventory value, and receivables, for a chosen period.
 - Entries for money the POS cannot see, such as expenses, capital, and loans.
 - Printing and CSV export of charts and reports.
 
@@ -495,13 +506,16 @@ Recommended use:
 - Automatic check, without internet, that the pictures show an ID document of
   the chosen type. An admin can override it; this is logged.
 - Maximum lending amount per customer.
-- Borrow cards for sales credit or cash loans.
+- Borrow cards for sales credit or layaway, created from the cart in the Sales
+  Terminal (Lend button).
 - Downpayment support.
 - Installment schedules with duration and interval.
 - Payment recording and remaining balance tracking.
-- Late fee calculation.
+- Late fee, added once at the next payment after a missed installment or the
+  end date.
 - Card status updates, cancellation, and extension.
-- Conversion of a borrow card into a sale when applicable.
+- Conversion of a borrow card into a sale once it is fully paid.
+- Account verification letter for a borrower.
 - Lending statistics dashboard.
 - The entire module is hidden unless lending_enabled is true.
 
@@ -511,20 +525,27 @@ Recommended use:
 - User tiles show profile image or the first letter of the username.
 - Edit user profile information.
 - Change roles.
-- Reset passwords.
+- Reset passwords. Users cannot change their own, except at the first login of
+  the default admin account.
 - Enable or disable accounts.
 - Role limits: one manager1, maximum two admins.
+- The system currency is chosen when creating the manager1 account.
+- Time tracking: login times and working hours of a user, with a PDF report.
+- System activity log with PDF export (admin only).
 - The main admin account cannot be disabled.
 
 9.7 Settings (/settings)
+
+Every user has the personal profile, theme, and language. The other sections are
+for admins only.
 
 - Personal profile: full name, email, bio, profile image, social links.
 - Store profile: store name, description, unique ID number, logo, contact
   numbers, email, website, location. The description and ID number print
   directly under the store name on receipts and documents, which use the
   current app language.
-- Currency selection. Default XAF.
 - Receipt printing toggle.
+- Mobile money button toggle.
 - Printer selection and test page.
 - Barcode scanner disable toggle.
 - Bargain feature toggle.
@@ -533,8 +554,8 @@ Recommended use:
 - Lending feature toggle.
 - Cash tendering toggle.
 - Default profit percentage and bulk profit updates.
-- Database export/import, reset database, reset products, reset sales.
-- Product and sales import/export.
+- Database backup, export, and import; reset database, products, or sales.
+- Product and sales import/export (JSON).
 - Mobile payment gateway configuration.
 - Theme and language preferences. The theme chosen here is used whatever the
   theme of the computer.
@@ -588,7 +609,7 @@ Key system settings stored in the database:
   currency                    Currency code, default XAF
   default_profit_percentage   Default profit percentage for new products
   receipt_printing            "true" or "false"
-  card_button_disabled        "true" or "false"
+  card_button_disabled        "true" hides the mobile money button
   store_name                  Store display name
   store_description           Text under the store name on documents (200 max.)
   store_id_number             Shop unique ID number on documents (50 max.)
@@ -786,6 +807,7 @@ Main route groups:
       GET    /api/inventory/generate-batch-number
 
   Administration and backups
+      GET  /api/admin/backup-db     (POST also works)
       GET  /api/admin/export-db
       POST /api/admin/import-db
       POST /api/admin/reset-db
@@ -871,9 +893,15 @@ Restore:
 
 In-app administration:
 
-- Settings includes database export/import and reset actions.
-- Product and sales data can be exported to Excel-compatible files and
-  imported back.
+- Settings > Database Management exports, backs up, and imports the database,
+  and has the reset actions.
+- "Backup Database" also keeps a copy named store_data_<date>_<time>.db in the
+  data directory.
+- An import is checked first. The data it replaces is kept in the data
+  directory, in a file ending in .pre_import_backup. Backups made by Venda 2 are
+  converted.
+- These files do not include encryption.key. Copy it separately.
+- Product and sales data can be exported to JSON files and imported back.
 - Activity logs can be exported to PDF.
 
 Warning: reset actions are destructive. Create a backup before using them.
@@ -933,6 +961,9 @@ first sign-in. It also checks the parts that load only when used: PDF, receipts,
 printers, ID reading, QR codes, encryption, and the window. If something fails,
 the build stops.
 
+On Windows, the test also opens the real window and fails if the app does not
+appear in it within 60 seconds. The build log shows the messages of the app.
+
 To repeat the check of the parts on another computer:
 
   Venda --check          (Windows: the result is in venda.log)
@@ -958,7 +989,8 @@ To repeat the check of the parts on another computer:
 The repository includes .github/workflows/build-desktop.yml. It builds Linux
 and Windows packages on GitHub Actions, tests them as described in 15.3, and
 uploads the archives as workflow artifacts. Run it manually with
-workflow_dispatch or trigger it with a tag matching v*.
+workflow_dispatch or trigger it with a tag matching v*. Downloading the
+artifacts requires a GitHub sign-in. GitHub puts each archive in another zip.
 
 
 ===============================================================================
@@ -1004,8 +1036,19 @@ Receipt printer does not print
   For serial use port:baud. For file use a device path such as /dev/usb/lp0.
   Verify the user has permission to access the device.
 
+The Sales Terminal shows "System Not Configured"
+  Create a Manager 1 account in User Management (see section 7).
+
 The Windows app opens in the browser, not in its own window
-  Install the Microsoft Edge WebView2 Runtime. Venda works in both cases.
+  Install or repair the Microsoft Edge WebView2 Runtime. Venda works in both
+  cases. venda.log in %APPDATA%\GeneralStoreIMS shows why the window failed.
+
+The Windows app shows a white window
+  After 30 seconds Venda opens in the browser and closes the window. If it does
+  not, the page has loaded but Windows does not draw it: open
+  http://127.0.0.1:8000 in a browser, and update the graphics driver and the
+  WebView2 Runtime. Packages built before 31 December 2026 stay white; replace
+  them.
 
 The Windows app does not start
   Extract the whole zip first and keep the _internal folder next to Venda.exe.
@@ -1030,8 +1073,10 @@ Cannot build a Windows package on Linux
   Actions workflow.
 
 Forgot admin password
-  Use the create_admin.py utility or restore a database backup. Keep a secure
-  recovery plan for the main admin account.
+  A second admin can reset it in User Management. Otherwise, from the source
+  code on the same computer: python create_admin.py <new username> <password>
+  in venda/backend. Sign in with it, reset the password of admin, then delete
+  the extra account. The script cannot change an existing account.
 
 
 ===============================================================================

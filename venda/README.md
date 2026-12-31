@@ -47,7 +47,7 @@ To start Venda after every reboot (Linux), run `./autostart.sh enable` once; it 
 `python build.py` builds and tests a package for the system it runs on, in `dist/`:
 
 - Linux: `venda-linux-x86_64.tar.gz`. Extract it and run `Venda/venda.sh`.
-- Windows: `venda-windows-x86_64.zip`. Extract all of it and run `Venda\Venda.exe`.
+- Windows: `venda-windows-x86_64.zip`. Extract all of it and run `Venda\Venda.exe`. It opens in its own window, or in the browser if the window does not work (the reason is in `%APPDATA%\GeneralStoreIMS\venda.log`).
 
 A Linux package only runs on systems at least as recent as the one that built it. To distribute Venda, use the packages made by the GitHub Actions workflow "Build desktop packages".
 
