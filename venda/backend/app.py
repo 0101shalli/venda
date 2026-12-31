@@ -1,14 +1,19 @@
 import base64
 import io
 import json
+import logging
 import math
+import mimetypes
 import os
 import random
 import re
 import shutil
+import socket
 import sys
 import tempfile
 import threading
+import time
+import urllib.request
 import uuid
 import webbrowser
 from datetime import datetime, timedelta, timezone
@@ -26,18 +31,20 @@ from fastapi.staticfiles import StaticFiles
 from passlib.context import CryptContext
 from pydantic import BaseModel
 from sqlmodel import delete, select, text
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 try:
-    from .database import create_db_and_tables, get_session, engine
+    from .database import convert_venda2_db, create_db_and_tables, engine, get_session, is_venda2_db
     from .models import User, Product, Batch, InventoryTransaction, Sale, SaleItem, SystemSetting, UserSession, ActivityLog, StoreCredit, LendingAccount, BorrowCard, BorrowCardItem, PaymentGateway, PaymentTransaction, FinancialEntry
-    from . import access, id_check, payments, validation
+    from . import access, id_check, payments, print_text, validation
     from .utils import build_labels, build_receipt, list_system_printers, print_receipt_with_timeout
 except (ImportError, SystemError):
-    from database import create_db_and_tables, get_session, engine
+    from database import convert_venda2_db, create_db_and_tables, engine, get_session, is_venda2_db
     from models import User, Product, Batch, InventoryTransaction, Sale, SaleItem, SystemSetting, UserSession, ActivityLog, StoreCredit, LendingAccount, BorrowCard, BorrowCardItem, PaymentGateway, PaymentTransaction, FinancialEntry
     import access
     import id_check
     import payments
+    import print_text
     import validation
     from utils import build_labels, build_receipt, list_system_printers, print_receipt_with_timeout
 
@@ -62,6 +69,11 @@ def _get_static_dir() -> str:
 
 
 static_dir = _get_static_dir()
+
+# Windows takes these from the registry, where other programs may have changed
+# them; browsers refuse to run scripts sent as text/plain.
+for _type, _extension in (("text/javascript", ".js"), ("text/css", ".css"), ("image/svg+xml", ".svg")):
+    mimetypes.add_type(_type, _extension)
 
 
 
@@ -249,6 +261,26 @@ def _product_to_dict(p: Product, session=None) -> dict:
     }
 
 
+INITIAL_ADMIN_PASSWORD = "admin123"
+
+
+def _save_initial_password() -> None:
+    """Write the first admin password to credentials/initial_password.txt, if not there yet."""
+    # The packaged app unpacks its backend to a temporary folder, so it uses the data folder.
+    base = os.path.dirname(engine.url.database if getattr(sys, "frozen", False) else os.path.abspath(__file__))
+    path = os.path.join(base, "credentials", "initial_password.txt")
+    try:
+        os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+        # Readable by this user only; an existing file is left alone.
+        with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
+            f.write(f"Username: admin\nPassword: {INITIAL_ADMIN_PASSWORD}\n\n"
+                    "This password only works until it is changed at the first sign-in.\n")
+    except FileExistsError:
+        pass
+    except OSError as exc:
+        print(f"Could not save the initial password file: {exc}")
+
+
 @app.on_event("startup")
 def startup_event() -> None:
     create_db_and_tables()
@@ -421,12 +453,14 @@ def startup_event() -> None:
         if not admin:
             admin = User(
                 username="admin",
-                password_hash=get_password_hash("admin123"),
+                password_hash=get_password_hash(INITIAL_ADMIN_PASSWORD),
                 role="admin",
                 is_first_login=True,
             )
             session.add(admin)
             session.commit()
+        if admin.is_first_login:
+            _save_initial_password()
 
         defaults = {
             "currency": "XAF",
@@ -434,6 +468,8 @@ def startup_event() -> None:
             "receipt_printing": "false",
             "card_button_disabled": "false",
             "store_name": "",
+            "store_description": "",
+            "store_id_number": "",
             "store_logo": "",
             "store_contact1": "",
             "store_contact2": "",
@@ -668,6 +704,8 @@ def get_settings(request: Request):
         receipt_printing = _get_setting(session, "receipt_printing") or "false"
         card_button_disabled = _get_setting(session, "card_button_disabled") or "false"
         store_name = _get_setting(session, "store_name") or ""
+        store_description = _get_setting(session, "store_description") or ""
+        store_id_number = _get_setting(session, "store_id_number") or ""
         store_logo = _get_setting(session, "store_logo") or ""
         store_contact1 = _get_setting(session, "store_contact1") or ""
         store_contact2 = _get_setting(session, "store_contact2") or ""
@@ -687,6 +725,8 @@ def get_settings(request: Request):
         "receipt_printing": receipt_printing,
         "card_button_disabled": card_button_disabled,
         "store_name": store_name,
+        "store_description": store_description,
+        "store_id_number": store_id_number,
         "store_logo": store_logo,
         "store_contact1": store_contact1,
         "store_contact2": store_contact2,
@@ -714,6 +754,9 @@ def update_settings(request: Request, body: dict):
     ):
         if field in body:
             body[field] = check(body[field], label)
+    for field, limit, label in (("store_description", 200, "Store description"), ("store_id_number", 50, "Shop ID number")):
+        if field in body:
+            body[field] = validation.clean_line(body[field], limit, label)
     if "printer_type" in body and body["printer_type"] not in PRINTER_TYPES:
         raise HTTPException(status_code=400, detail="Unknown printer type")
     with get_session() as session:
@@ -728,6 +771,9 @@ def update_settings(request: Request, body: dict):
             _set_setting(session, "card_button_disabled", str(body["card_button_disabled"]))
         if "store_name" in body:
             _set_setting(session, "store_name", str(body["store_name"]))
+        for field in ("store_description", "store_id_number"):
+            if field in body:
+                _set_setting(session, field, body[field])
         if "store_logo" in body:
             _set_setting(session, "store_logo", str(body["store_logo"]))
         if "store_contact1" in body:
@@ -1720,7 +1766,7 @@ def get_sales():
         return result
 
 
-def _print_receipt(receipt: dict, printer: tuple[str, str] | None = None) -> None:
+def _print_receipt(receipt: dict, lang: str, printer: tuple[str, str] | None = None) -> None:
     """Print a receipt with the store's branding; raises HTTP 503 if it fails.
 
     `printer` is (type, device); the printer saved in Settings when left out.
@@ -1730,7 +1776,8 @@ def _print_receipt(receipt: dict, printer: tuple[str, str] | None = None) -> Non
             return (_get_setting(session, key) or "").strip()
 
         store = {
-            "name": setting("store_name"),
+            "name": setting("store_name") or print_text.TEXT[lang]["store"].upper(),
+            "identity": print_text.identity_lines(setting("store_description"), setting("store_id_number"), lang),
             "logo": setting("store_logo"),
             "contacts": [
                 v for v in (
@@ -1765,8 +1812,9 @@ class LabelPrintRequest(BaseModel):
 
 
 @app.post("/api/print/labels")
-def print_labels(body: LabelPrintRequest):
+def print_labels(request: Request, body: LabelPrintRequest):
     """Print product labels on the POS printer."""
+    lang = print_text.request_language(request)
     if not body.items:
         raise HTTPException(status_code=400, detail="Select at least one product")
     if any(i.copies < 1 for i in body.items):
@@ -1786,7 +1834,7 @@ def print_labels(body: LabelPrintRequest):
             labels.append({
                 "name": product.name,
                 "barcode": product.barcode,
-                "price": f"{currency} {product.selling_price:,.2f}",
+                "price": f"{currency} {print_text.money(product.selling_price, lang)}",
                 "copies": item.copies,
             })
         store_name = _get_setting(session, "store_name") or ""
@@ -1816,8 +1864,8 @@ class ReceiptPrintRequest(BaseModel):
 
 
 @app.post("/api/print/receipt")
-def print_receipt(body: ReceiptPrintRequest):
-    _print_receipt(body.dict())
+def print_receipt(request: Request, body: ReceiptPrintRequest):
+    _print_receipt(body.dict(), print_text.request_language(request))
     return {"message": "Receipt printed"}
 
 
@@ -1835,27 +1883,31 @@ def print_test_page(request: Request, body: PrinterTestRequest):
     if body.printer_type not in PRINTER_TYPES:
         raise HTTPException(status_code=400, detail="Unknown printer type")
     device = validation.clean_printer_device(body.printer_device, body.printer_type)
+    lang = print_text.request_language(request)
+    t, money = print_text.TEXT[lang], print_text.money
     _print_receipt({
-        "title": "PRINTER TEST",
+        "title": t["test_title"],
         "info": [
-            ["Date", datetime.now().strftime("%Y-%m-%d %H:%M")],
-            ["Printer", device or "Default"],
-            ["User", request.state.caller["username"]],
+            [t["date"], print_text.date_time(datetime.now(), lang)],
+            [t["printer"], device or t["default"]],
+            [t["user"], request.state.caller["username"]],
         ],
-        "items": [{"name": "Sample item", "detail": "2 x 500.00", "total": "1,000.00"}],
-        "totals": [["TOTAL", "1,000.00"]],
+        "items": [{"name": t["test_item"], "detail": f"2 x {money(500, lang)}", "total": money(1000, lang)}],
+        "totals": [[t["total"], money(1000, lang)]],
         "barcode": "7501234567893",
-        "footer": "If you can read this, the printer works.",
-    }, (body.printer_type, device))
+        "footer": t["test_footer"],
+    }, lang, (body.printer_type, device))
     return {"message": "Test page printed"}
 
 
 @app.post("/api/sales/{sale_id}/receipt")
-def print_sale_receipt(sale_id: int):
+def print_sale_receipt(request: Request, sale_id: int):
     """Print a new sale's receipt, if automatic receipts are enabled.
 
     Separate from recording the sale so a slow printer never delays checkout.
     """
+    lang = print_text.request_language(request)
+    t, money = print_text.TEXT[lang], print_text.money
     with get_session() as session:
         if (_get_setting(session, "receipt_printing") or "false") != "true":
             return {"printed": False}
@@ -1867,33 +1919,33 @@ def print_sale_receipt(sale_id: int):
         items = []
         for item in session.exec(select(SaleItem).where(SaleItem.sale_id == sale.id)).all():
             product = session.get(Product, item.product_id)
-            name = product.name if product else "Item"
+            name = product.name if product else t["item"]
             quantity, price = item.quantity, item.unit_price
             if item.is_bulk and item.bulk_units and item.bulk_quantity:
-                name, quantity = f"{name} (BULK)", item.bulk_units
+                name, quantity = f"{name} ({t['bulk']})", item.bulk_units
                 price = round(item.unit_price * item.bulk_quantity, 2)
                 # unit_price was rounded when stored; prefer the exact pack price.
                 if product and abs(product.bulk_price - price) <= 0.01 * item.bulk_quantity:
                     price = product.bulk_price
             items.append({
                 "name": name,
-                "detail": f"{quantity} x {price:,.2f}",
-                "total": f"{quantity * price:,.2f}",
+                "detail": f"{quantity} x {money(price, lang)}",
+                "total": money(quantity * price, lang),
             })
         # Timestamps are stored in UTC; the customer expects local time.
         local_time = sale.timestamp.replace(tzinfo=timezone.utc).astimezone()
         receipt = {
             "info": [
-                ["Invoice", sale.invoice_number],
-                ["Date", local_time.strftime("%Y-%m-%d %H:%M")],
-                ["Cashier", cashier.username if cashier else "N/A"],
-                ["Payment", sale.payment_method],
+                [t["invoice"], sale.invoice_number],
+                [t["date"], print_text.date_time(local_time, lang)],
+                [t["cashier"], cashier.username if cashier else t["none"]],
+                [t["payment"], print_text.payment(sale.payment_method, lang)],
             ],
             "items": items,
-            "totals": [["TOTAL", f"{currency} {sale.total_amount:,.2f}"]],
-            "footer": "THANK YOU!",
+            "totals": [[t["total"], f"{currency} {money(sale.total_amount, lang)}"]],
+            "footer": t["thanks"],
         }
-    _print_receipt(receipt)
+    _print_receipt(receipt, lang)
     return {"printed": True}
 
 
@@ -2401,88 +2453,80 @@ def get_activity_logs(username: str = "", action: str = "", user_id: int = 0, ho
         ]
 
 
-@app.get("/api/activity-logs/export")
-def export_activity_logs_pdf(username: str = "", action: str = "", user_id: int = 0, hours: int = 0, limit: int = Query(5000, ge=1, le=10000)):
+def _activity_pdf(session, lang: str, title: str, info: list[tuple[str, str]], records, filename: str) -> Response:
+    """Activity log as a PDF, headed by the store's branding."""
     from fpdf import FPDF
+
+    t, clean = print_text.TEXT[lang], print_text.latin1
+
+    def setting(key: str) -> str:
+        return (_get_setting(session, key) or "").strip()
+
+    pdf = FPDF()
+    pdf.add_page()
+
+    def centered(value: str, size: int, height: float, style: str = "") -> None:
+        pdf.set_font("Helvetica", style, size)
+        pdf.multi_cell(0, height, clean(value), align="C", new_x="LMARGIN", new_y="NEXT")
+
+    centered(title, 16, 10, "B")
+    pdf.ln(2)
+    centered(setting("store_name") or t["store"], 11, 7)
+    for line in print_text.identity_lines(setting("store_description"), setting("store_id_number"), lang):
+        centered(line, 9, 5)
+    contact = "; ".join(v for v in map(setting, (
+        "store_contact1", "store_contact2", "store_email", "store_website", "store_location")) if v)
+    if contact:
+        centered(contact, 8, 5)
+
+    pdf.set_font("Helvetica", "", 11)
+    for label, value in (
+        *info,
+        (t["generated"], print_text.date_time(datetime.utcnow(), lang) + " UTC"),
+        (t["total_activities"], str(len(records))),
+    ):
+        pdf.cell(0, 7, clean(f"{label}: {value}"), ln=True)
+    pdf.ln(4)
+
+    widths = (30, 55, 105)
+
+    def row(values, **style) -> None:
+        for index, (width, value) in enumerate(zip(widths, values)):
+            text = clean(value)
+            while text and pdf.get_string_width(text) > width - 2:
+                text = text[:-1]
+            pdf.cell(width, 8, text, border=1, ln=index == len(widths) - 1, **style)
+
+    pdf.set_font("Helvetica", "B", 10)
+    pdf.set_fill_color(230, 230, 230)
+    row((t["datetime"], t["action"], t["details"]), fill=True)
+    pdf.set_font("Helvetica", "", 9)
+    for r in records:
+        row((
+            print_text.date_time(r.timestamp, lang) if r.timestamp else "",
+            print_text.action(r.action, lang),
+            " ".join((r.details or "").split()),
+        ))
+    return Response(
+        content=bytes(pdf.output()),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
+    )
+
+
+@app.get("/api/activity-logs/export")
+def export_activity_logs_pdf(request: Request, username: str = "", action: str = "", user_id: int = 0, hours: int = 0, limit: int = Query(5000, ge=1, le=10000)):
+    lang = print_text.request_language(request)
+    t = print_text.TEXT[lang]
     with get_session() as session:
         records = _query_activity_logs(session, username, action, user_id, hours, limit)
-        user_label = "All users"
-        if user_id:
-            u = session.get(User, user_id)
-            if u:
-                user_label = u.full_name or u.username
-        if username.strip():
-            user_label = username
-        range_label = "All time" if not hours else _hours_to_range_label(hours)
-
-        pdf = FPDF()
-        pdf.add_page()
-        store_name = (_get_setting(session, "store_name") or "").strip() or "General Store"
-        store_contact = "; ".join(
-            v
-            for v in [
-                (_get_setting(session, "store_contact1") or "").strip(),
-                (_get_setting(session, "store_contact2") or "").strip(),
-                (_get_setting(session, "store_email") or "").strip(),
-                (_get_setting(session, "store_website") or "").strip(),
-                (_get_setting(session, "store_location") or "").strip(),
-            ]
-            if v
+        user = session.get(User, user_id) if user_id else None
+        user_label = username.strip() or ((user.full_name or user.username) if user else t["all_users"])
+        return _activity_pdf(
+            session, lang, t["system_log"],
+            [(t["user"], user_label), (t["range"], print_text.time_range(hours, lang))],
+            records, "system_activity_log.pdf",
         )
-        pdf.set_font("Helvetica", "B", 16)
-        pdf.cell(0, 10, "System Activity Log Report", ln=True, align="C")
-        pdf.ln(2)
-        pdf.set_font("Helvetica", "", 11)
-        pdf.cell(0, 7, store_name, ln=True, align="C")
-        if store_contact:
-            pdf.set_font("Helvetica", "", 8)
-            pdf.cell(0, 5, store_contact[:90], ln=True, align="C")
-        pdf.set_font("Helvetica", "", 11)
-        pdf.cell(0, 7, f"User: {user_label}", ln=True)
-        pdf.cell(0, 7, f"Time range: {range_label}", ln=True)
-        pdf.cell(0, 7, f"Generated: {datetime.utcnow().strftime('%Y-%m-%d %H:%M')} UTC", ln=True)
-        pdf.cell(0, 7, f"Total activities: {len(records)}", ln=True)
-        pdf.ln(4)
-
-        col_w = [25, 55, 105]
-        pdf.set_font("Helvetica", "B", 10)
-        pdf.set_fill_color(230, 230, 230)
-        pdf.cell(col_w[0], 8, "Date/Time", border=1, fill=True)
-        pdf.cell(col_w[1], 8, "Action", border=1, fill=True)
-        pdf.cell(col_w[2], 8, "Details", border=1, fill=True, ln=True)
-
-        pdf.set_font("Helvetica", "", 9)
-        for r in records:
-            ts = r.timestamp.strftime("%Y-%m-%d %H:%M") if r.timestamp else ""
-            details = (r.details or "")[:100]
-            pdf.cell(col_w[0], 8, ts, border=1)
-            pdf.cell(col_w[1], 8, r.action, border=1)
-            pdf.cell(col_w[2], 8, details, border=1, ln=True)
-
-        from fastapi.responses import Response as FastAPIResponse
-        return FastAPIResponse(
-            content=bytes(pdf.output()),
-            media_type="application/pdf",
-            headers={
-                "Content-Disposition": "attachment; filename=system_activity_log.pdf"
-            },
-        )
-
-
-def _hours_to_range_label(hours: int) -> str:
-    if hours <= 0:
-        return "All time"
-    if hours < 24:
-        return "Last 1 hour"
-    if hours == 24:
-        return "Last 24 hours"
-    if hours == 168:
-        return "Last 1 week"
-    if hours == 720:
-        return "Last 1 month"
-    if hours == 8760:
-        return "Last 1 year"
-    return f"Last {hours} hours"
 
 
 @app.get("/api/activity-logs/user/{user_id}")
@@ -2510,7 +2554,9 @@ def get_user_activity_logs(user_id: int, limit: int = Query(500, ge=1, le=5000))
 
 
 @app.get("/api/activity-logs/user/{user_id}/pdf")
-def user_activity_logs_pdf(user_id: int):
+def user_activity_logs_pdf(request: Request, user_id: int):
+    lang = print_text.request_language(request)
+    t = print_text.TEXT[lang]
     with get_session() as session:
         user = session.get(User, user_id)
         if not user:
@@ -2520,59 +2566,10 @@ def user_activity_logs_pdf(user_id: int):
             .where(ActivityLog.user_id == user_id)
             .order_by(ActivityLog.timestamp.desc())
         ).all()
-
-        from fpdf import FPDF
-
-        pdf = FPDF()
-        pdf.add_page()
-        store_name = (_get_setting(session, "store_name") or "").strip() or "General Store"
-        store_contact = "; ".join(
-            v
-            for v in [
-                (_get_setting(session, "store_contact1") or "").strip(),
-                (_get_setting(session, "store_contact2") or "").strip(),
-                (_get_setting(session, "store_email") or "").strip(),
-                (_get_setting(session, "store_website") or "").strip(),
-                (_get_setting(session, "store_location") or "").strip(),
-            ]
-            if v
-        )
-        pdf.set_font("Helvetica", "B", 16)
-        pdf.cell(0, 10, "User Activity Report", ln=True, align="C")
-        pdf.ln(2)
-        pdf.set_font("Helvetica", "", 11)
-        pdf.cell(0, 7, store_name, ln=True, align="C")
-        if store_contact:
-            pdf.set_font("Helvetica", "", 8)
-            pdf.cell(0, 5, store_contact[:90], ln=True, align="C")
-        pdf.set_font("Helvetica", "", 11)
-        pdf.cell(0, 7, f"User: {user.full_name or user.username}  ({user.role})", ln=True)
-        pdf.cell(0, 7, f"Generated: {datetime.utcnow().strftime('%Y-%m-%d %H:%M')} UTC", ln=True)
-        pdf.cell(0, 7, f"Total activities: {len(records)}", ln=True)
-        pdf.ln(4)
-
-        col_w = [25, 55, 105]
-        pdf.set_font("Helvetica", "B", 10)
-        pdf.set_fill_color(230, 230, 230)
-        pdf.cell(col_w[0], 8, "Date/Time", border=1, fill=True)
-        pdf.cell(col_w[1], 8, "Action", border=1, fill=True)
-        pdf.cell(col_w[2], 8, "Details", border=1, fill=True, ln=True)
-
-        pdf.set_font("Helvetica", "", 9)
-        for r in records:
-            ts = r.timestamp.strftime("%Y-%m-%d %H:%M") if r.timestamp else ""
-            details = (r.details or "")[:100]
-            pdf.cell(col_w[0], 8, ts, border=1)
-            pdf.cell(col_w[1], 8, r.action, border=1)
-            pdf.cell(col_w[2], 8, details, border=1, ln=True)
-
-        from fastapi.responses import Response as FastAPIResponse
-        return FastAPIResponse(
-            content=bytes(pdf.output()),
-            media_type="application/pdf",
-            headers={
-                "Content-Disposition": f"attachment; filename=activity_report_{user.username}.pdf"
-            },
+        role = print_text.ROLES[lang].get(user.role, user.role)
+        return _activity_pdf(
+            session, lang, t["user_log"], [(t["user"], f"{user.full_name or user.username} ({role})")],
+            records, f"activity_report_{user.id}.pdf",
         )
 
 
@@ -3328,6 +3325,13 @@ def import_database(request: Request, file: UploadFile = File(...)):
 
         # Never touch the live database until the upload is known to be good.
         _validate_store_db(upload_path)
+        if is_venda2_db(upload_path):
+            converted = os.path.join(tmp_dir, "converted.db")
+            try:
+                convert_venda2_db(upload_path, converted)
+            except Exception as e:
+                raise HTTPException(status_code=400, detail=f"This Venda 2 backup could not be converted: {e}")
+            upload_path = converted
         _copy_sqlite_db(db_path, backup_path)
         try:
             engine.dispose()
@@ -4939,18 +4943,160 @@ def get_card_items(card_id: int):
         } for it in items]
 
 
+# launch.py asks every few seconds; keep that out of the log.
+logging.getLogger("uvicorn.access").addFilter(lambda record: "/api/health" not in record.getMessage())
+
+
+@app.get("/api/health")
+def health():
+    return {"app": "venda-v1"}  # Venda 2 may be running on this computer too
+
+
+class FrontendFiles(StaticFiles):
+    """The built frontend. Page addresses such as /sales are handled by index.html."""
+
+    async def get_response(self, path, scope):
+        response = await self._find(path, scope)
+        # Without this, browsers may keep showing the previous version after an
+        # update. Unchanged files are still not sent again.
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+    async def _find(self, path, scope):
+        try:
+            return await super().get_response(path, scope)
+        except StarletteHTTPException as exc:
+            first, last = path.replace("\\", "/").split("/")[0], os.path.basename(path)
+            if exc.status_code != 404 or first == "api" or "." in last:
+                raise
+            return await super().get_response("index.html", scope)
+
+
 # Mount static frontend AFTER all API routes so /api/* routes always take priority
 if os.path.isdir(static_dir):
-    app.mount("/", StaticFiles(directory=static_dir, html=True), name="frontend")
+    app.mount("/", FrontendFiles(directory=static_dir, html=True), name="frontend")
 
 
 def start_api_server(port: int = 8000):
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="info")
 
 
+def _prepare_packaged_app() -> None:
+    """Undo two things about packaged programs that break the app."""
+    if not getattr(sys, "frozen", False):
+        return
+    # PyInstaller points this at its own libraries, which breaks the programs
+    # we start (the browser, lp). It is only read when a process starts.
+    original = os.environ.pop("LD_LIBRARY_PATH_ORIG", None)
+    if original:
+        os.environ["LD_LIBRARY_PATH"] = original
+    else:
+        os.environ.pop("LD_LIBRARY_PATH", None)
+    # Written at once, so that nothing is lost when the program is ended.
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None:
+            stream.reconfigure(line_buffering=True)
+    # The Windows program has no console: without an output, logging fails and
+    # the server cannot start. Keep the messages in the data folder instead.
+    if sys.stdout is None or sys.stderr is None:
+        path = os.path.join(os.path.dirname(engine.url.database), "venda.log")
+        try:
+            too_big = os.path.getsize(path) > 2_000_000
+        except OSError:
+            too_big = False
+        try:
+            log = open(path, "w" if too_big else "a", encoding="utf-8", errors="replace", buffering=1)
+        except OSError:
+            log = open(os.devnull, "w", encoding="utf-8")
+        sys.stdout = sys.stdout or log
+        sys.stderr = sys.stderr or log
+        # Created before there was an output; it reports why a window stays empty.
+        for handler in logging.getLogger("pywebview").handlers:
+            if isinstance(handler, logging.StreamHandler) and handler.stream is None:
+                handler.setStream(sys.stderr)
+
+
+def self_check() -> int:
+    """Try the parts that are only loaded when used. build.py runs this on every package."""
+    from PIL import Image
+
+    def pdf():
+        from fpdf import FPDF
+        document = FPDF()
+        document.add_page()
+        document.set_font("Helvetica", size=10)
+        document.cell(0, 5, "Venda")
+        assert bytes(document.output()).startswith(b"%PDF")
+
+    def receipt():
+        logo = io.BytesIO()
+        Image.new("RGB", (40, 20), "black").save(logo, "PNG")
+        data = build_receipt({"name": "Venda", "logo": "data:image/png;base64," + base64.b64encode(logo.getvalue()).decode()},
+                             {"barcode": "7501234567893"})
+        assert b"\x1dv0" in data
+
+    def printers():
+        import escpos.printer  # noqa: F401
+        import serial  # noqa: F401
+        import usb.core  # noqa: F401
+        if os.name == "nt":
+            import windows_printing
+            windows_printing.list_printers()
+        else:
+            list_system_printers()
+
+    def id_reader():
+        import numpy
+        from rapidocr_onnxruntime import RapidOCR
+        RapidOCR()(numpy.full((60, 200, 3), 255, dtype="uint8"))
+
+    def qr_code():
+        import qrcode
+        qrcode.make("Venda").save(io.BytesIO())
+
+    def encryption():
+        assert payments.decrypt_secret(payments.encrypt_secret("Venda")) == "Venda"
+
+    def passwords():
+        assert verify_password("Venda", get_password_hash("Venda"))
+
+    def frontend():
+        assert os.path.isfile(os.path.join(static_dir, "index.html"))
+
+    def window():
+        if os.name == "nt":
+            import clr  # noqa: F401
+
+    failed = 0
+    for check in (pdf, receipt, printers, id_reader, qr_code, encryption, passwords, frontend, window):
+        try:
+            check()
+            print(f"ok      {check.__name__}")
+        except Exception as exc:
+            failed += 1
+            print(f"FAILED  {check.__name__}: {type(exc).__name__}: {exc}")
+    return 1 if failed else 0
+
+
+def _show_error(message: str) -> None:
+    print(message)
+    if os.name == "nt":
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, message, "Venda", 0x10)
+
+
 def _desktop_backend_available() -> bool:
     if webview is None:
         return False
+    if os.name == "nt":
+        try:
+            # Without WebView2 the window would use Internet Explorer, which
+            # cannot show the app.
+            from webview.platforms.winforms import is_chromium
+            return bool(is_chromium)
+        except Exception as exc:
+            print(f"Desktop window unavailable: {exc}")
+            return False
     if sys.platform.startswith("linux"):
         for module_name in ("gi", "qtpy"):
             try:
@@ -4962,21 +5108,117 @@ def _desktop_backend_available() -> bool:
     return True
 
 
+def _venda_answers(url: str) -> bool:
+    try:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(f"{url}/api/health", timeout=2) as response:
+            return json.load(response).get("app") == "venda-v1"
+    except Exception:
+        return False
+
+
+def _free_port(preferred: int) -> int:
+    """The preferred port, or the next one that no other program uses."""
+    for port in range(preferred, preferred + 20):
+        with socket.socket() as probe:
+            if os.name != "nt":  # as uvicorn does; on Windows it would hide a used port
+                probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                probe.bind(("127.0.0.1", port))
+                return port
+            except OSError:
+                continue
+    return preferred
+
+
+WINDOW_TIMEOUT = 30  # seconds the window may stay empty before the browser is used
+
+
+def _window_folder() -> str:
+    """Where the window keeps its cache, the language and the sign-in."""
+    folder = os.path.dirname(engine.url.database)
+    if os.name == "nt" and not os.getenv("STORE_DB_PATH") and os.getenv("LOCALAPPDATA"):
+        # Not the roaming folder of the database: that one can be on a network.
+        folder = os.path.join(os.environ["LOCALAPPDATA"], "GeneralStoreIMS")
+    # The address of the database has forward slashes, also on Windows.
+    return os.path.abspath(os.path.join(folder, "window"))
+
+
+def _show_window(url: str) -> bool:
+    """Show the app in its own window until it is closed. False if the window stays empty."""
+    if os.name == "nt":
+        # Faulty graphics drivers leave the window white; the app does not need them.
+        os.environ.setdefault("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--disable-gpu")
+    window = webview.create_window("Venda - Powered by Shalli", url, width=1280, height=800)
+    drawn, failed = threading.Event(), threading.Event()
+
+    def wait_for_page():
+        # Can block for ever when the window hangs, so it has its own thread.
+        while not drawn.is_set() and not window.events.closed.is_set():
+            try:
+                if window.events.loaded.wait(1) and window.evaluate_js(
+                        "!!(document.getElementById('root') || {}).firstElementChild"):
+                    print("The window shows the app.")
+                    drawn.set()
+                    return
+            except Exception as exc:
+                print(f"The window is not ready: {exc}")
+            time.sleep(0.3)
+
+    def watch():
+        if drawn.wait(WINDOW_TIMEOUT) or window.events.closed.is_set():
+            return
+        failed.set()
+        print(f"The window was still empty after {WINDOW_TIMEOUT} seconds. Opening the app in your browser instead.")
+        webbrowser.open(url)
+        try:
+            window.gui.destroy_window(window.uid)  # window.destroy() needs a loaded page
+        except Exception as exc:
+            print(f"The empty window could not be closed: {exc}")
+
+    for task in (wait_for_page, watch):
+        threading.Thread(target=task, daemon=True).start()
+    # Not private: the window must remember the language and the sign-in.
+    webview.start(private_mode=False, storage_path=_window_folder())
+    return not failed.is_set()
+
+
 def start_desktop():
     api_port = int(os.getenv("STORE_API_PORT", "8000"))
-    server_thread = threading.Thread(target=start_api_server, args=(api_port,), daemon=True)
-    server_thread.start()
+    server_thread = None
+    if not _venda_answers(f"http://127.0.0.1:{api_port}"):  # else Venda is already running
+        api_port = _free_port(api_port)
+        server_thread = threading.Thread(target=start_api_server, args=(api_port,), daemon=True)
+        server_thread.start()
     url = f"http://127.0.0.1:{api_port}"
 
+    # Opening the window before the server answers would show an error page.
+    deadline = time.monotonic() + 60
+    while server_thread and server_thread.is_alive() and time.monotonic() < deadline and not _venda_answers(url):
+        time.sleep(0.2)
+    if server_thread and not server_thread.is_alive():
+        _show_error(f"Venda could not start. The reason is in {os.path.join(os.path.dirname(engine.url.database), 'venda.log')}"
+                    if getattr(sys, "frozen", False) and os.name == "nt" else "Venda could not start (the reason is shown above).")
+        sys.exit(1)
+
+    if os.getenv("VENDA_NO_WINDOW") and server_thread:  # run as a server only
+        server_thread.join()
+        return
+
+    browser_opened = False
     if _desktop_backend_available():
         try:
-            webview.create_window("General Store IMS", url, width=1280, height=800)
-            webview.start()
-            return
+            if _show_window(url):
+                return
+            browser_opened = True
         except Exception as exc:
             print(f"Desktop window unavailable ({exc}). Opening the app in your browser instead.")
 
-    webbrowser.open(url)
+    if not browser_opened:
+        webbrowser.open(url)
+    if server_thread is None:
+        print(f"Venda is already running at {url}.")
+        return
     print(f"Venda is running at {url}. Press Ctrl+C to stop it.")
     try:
         server_thread.join()
@@ -4985,4 +5227,7 @@ def start_desktop():
 
 
 if __name__ == "__main__":
+    _prepare_packaged_app()
+    if "--check" in sys.argv:
+        sys.exit(self_check())
     start_desktop()

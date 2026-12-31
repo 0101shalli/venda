@@ -1,7 +1,7 @@
 VENDA - GENERAL STORE INVENTORY MANAGEMENT SYSTEM
 STEP-BY-STEP TUTORIAL
 Version 1.0
-Last updated: 11 November 2026
+Last updated: 31 December 2026
 
 This tutorial walks you through installing Venda, setting up a store, adding
 products, making sales, managing users, and using the main features.
@@ -14,6 +14,22 @@ For architecture, API, and administration details, see:
 PART 1 - INSTALL AND START VENDA
 ===============================================================================
 
+A. Ready-made Windows app (easiest for a shop)
+
+This needs no Python, Node.js, or terminal.
+
+Step 1. Get venda-windows-x86_64.zip (Part 14 explains where it comes from) and
+extract all of it. A download from GitHub contains this zip inside another one.
+
+Step 2. Open the Venda folder and double-click Venda.exe.
+
+Step 3. If the window stays empty for 30 seconds, Venda closes it and opens in
+your web browser instead. Everything works the same there.
+
+Continue with Part 2.
+
+B. From the source code
+
 Step 1. Open a terminal in the repository folder.
 
 Step 2. Run the setup script:
@@ -23,6 +39,8 @@ Step 2. Run the setup script:
 
 The script installs Python and Node dependencies and creates the data folder.
 
+On Windows, skip this step: run.bat in Step 3 does it on the first start.
+
 If Python or Node.js is missing, install the required version and run the
 script again:
   - Python 3.10 or newer
@@ -31,11 +49,16 @@ script again:
 Step 3. Start the application:
 
   cd venda
-  ./run.sh
+  ./run.sh          (Windows: run.bat)
+
+After the first installation, Venda also starts without internet. It downloads
+updates only when they are needed, and restarts by itself a part that stops.
 
 Step 4. Open the frontend in your browser:
 
   http://localhost:3000
+
+If another program uses that address, the terminal shows the one to open.
 
 The backend API runs at:
   http://localhost:8000
@@ -50,6 +73,14 @@ Optional: to add sample products during setup:
 
   ./setup.sh --seed
 
+Optional: to start Venda each time the computer starts (Linux):
+
+  ./autostart.sh enable
+
+It prints the address to open. To undo it: ./autostart.sh disable. On Windows,
+put a shortcut to Venda.exe (see Part 14) in the Startup folder: press
+Windows+R and type shell:startup to open it.
+
 
 ===============================================================================
 PART 2 - FIRST LOGIN AND PASSWORD CHANGE
@@ -62,51 +93,78 @@ Step 1. On the login screen, enter:
 
 Step 2. Venda opens a forced password-change dialog on first login.
 
-Step 3. Enter a new password and confirm it.
+Step 3. Enter a new password of at least 6 characters and confirm it.
 
 Step 4. Keep the new password safe. The main admin account cannot be disabled.
 
-Step 5. Create separate accounts for staff instead of sharing the admin login.
+Step 5. Create the Manager 1 account. Until it exists, the Sales Terminal shows
+"System Not Configured" and nothing can be sold.
+
+  - Open User Management and click "+ Add New User".
+  - Enter a username and password, and choose the role Manager 1.
+  - Choose the System Currency. It is asked only here; the default is XAF.
+  - Save.
+
+Step 6. Create separate accounts for the other staff (Part 10) instead of
+sharing the admin login.
+
+You stay signed in for 12 hours, then Venda asks you to sign in again.
 
 
 ===============================================================================
 PART 3 - CONFIGURE THE STORE
 ===============================================================================
 
+Only an admin sees these sections. Other users see their own profile, the theme,
+and the language in Settings.
+
 Step 1. Open Settings from the left sidebar.
 
-Step 2. In the store profile section, enter:
+Step 2. In Appearance, choose the light or dark theme and the language, English
+or French.
+
+Step 3. In Store Branding, enter:
 
   - Store name
+  - Store description, for example "Phones and accessories" (optional)
+  - Shop unique identification number, for example the tax number (optional)
+  - Contact 1 and Contact 2
+  - Email, website, and location
   - Store logo
-  - Contact number 1
-  - Contact number 2
-  - Email address
-  - Website
-  - Physical location
 
-Step 3. Choose the currency. The default is XAF.
+The description and ID number are printed directly under the store name on
+receipts and all other documents.
 
-Step 4. Save the changes.
+Step 4. Click Save Branding.
 
-Step 5. Review the feature switches:
+Step 5. In System Configuration, review the switches. Each one is saved as soon
+as you change it:
 
-  - Receipt printing
-  - Barcode scanner disabled
-  - Bargain feature
-  - System logs
-  - Refund feature
-  - Lending
-  - Cash tendering
+  - Receipt Printing on Cashout
+  - Disable Mobile Money (MoMo) Button on Checkout
+  - Disable Barcode Scanner on Sales Page
+  - Enable Bargain Feature
+  - Enable Refund / Store Credit Feature
+  - Enable Lending Feature
+  - Enable Cash Tendering
+  - System Logs
 
 Enable only the features the store uses.
 
-Step 6. If using a receipt printer, set:
+Step 6. If using a receipt printer, set it in Receipt Printer Configuration:
 
-  - Printer type: file, network, usb, serial, or dummy
-  - Printer device: device path, host:port, vid:pid, or port:baud
+  - Printer type: "Installed printer" is recommended, on Windows and Linux.
+    Choose the printer from the list.
+  - Other types (file, network, USB, serial) need the device: device path,
+    host:port, vid:pid, or port:baud. "Dummy" prints nothing.
 
-Step 7. Test a sale and confirm the receipt is printed or saved correctly.
+Click Test print. If the page looks right, click Save Printer Config.
+
+Receipts, labels, and reports are printed in the language the app is using at
+that moment. To print in French, switch the app to French first.
+
+Step 7. In Profit Percentage Markup, set the default profit for new products.
+You can also apply one percentage to all products or edit products one by one.
 
 
 ===============================================================================
@@ -115,7 +173,7 @@ PART 4 - ADD PRODUCTS TO INVENTORY
 
 Step 1. Open Inventory from the sidebar. This requires manager1 or admin.
 
-Step 2. Click the button to add a new product.
+Step 2. Click Add Product.
 
 Step 3. Enter the product details:
 
@@ -125,7 +183,7 @@ Step 3. Enter the product details:
   - Category
   - Cost price
   - Selling price
-  - Profit percentage
+  - Profit percentage (the part of the selling price that is profit)
   - Current stock
   - Minimum stock level
   - Reorder point
@@ -140,9 +198,9 @@ Step 4. Optional: enable batch tracking and enter:
 
 Step 5. Optional: configure:
 
-  - Bargain enabled and minimum selling price
-  - Refundable
-  - Store credit discount and duration
+  - Bargain, minimum selling price, and bargain steps
+  - Refundable, with the store credit discount and duration. Only products
+    marked refundable can be refunded.
   - Bulk quantity and bulk price
 
 Step 6. Save the product.
@@ -150,10 +208,13 @@ Step 6. Save the product.
 Step 7. Use the inventory search and filters to find products by category,
 stock status, state, or text.
 
-Step 8. Use stock adjustment to record restocks, damage, corrections, or
-returns. Each adjustment is recorded in inventory history.
+Step 8. When stock arrives or a count is wrong, edit the product and change
+Current Stock. Venda records the difference. Sales and refunds change the stock
+by themselves.
 
-Step 9. Use the label/barcode tools to print product labels.
+Step 9. Use Print Labels to print barcode labels. Select the products and the
+number of copies, then print an A4 sheet, save a PDF, or print on the POS
+printer.
 
 Tip: load sample products with:
 
@@ -183,16 +244,16 @@ Step 3. Make sure the scanner sends Enter after the barcode.
 Step 4. Open the Sales terminal and scan a product. The item should be added
 to the cart automatically.
 
-If scanning does not work, check Settings and make sure "barcode scanner
-disabled" is off. Test the scanner in a text field first.
+If scanning does not work, check Settings and make sure "Disable Barcode Scanner
+on Sales Page" is off. Test the scanner in a text field first.
 
 B. Camera or webcam scanner
 
 Step 1. Open the Sales terminal.
 
-Step 2. Start the camera scanner.
+Step 2. In the Barcode Scanner tile, choose the camera.
 
-Step 3. Allow camera permission in the browser.
+Step 3. Allow the use of the camera if you are asked.
 
 Step 4. Hold the barcode in front of the camera.
 
@@ -207,41 +268,36 @@ system privacy settings.
 PART 6 - MAKE A SALE
 ===============================================================================
 
-Step 1. Open Sales from the sidebar.
+Step 1. Open Sales Terminal from the sidebar.
 
 Step 2. Find a product by:
 
   - Scanning the barcode
-  - Typing in the search box
-  - Selecting from search results
+  - Typing its name or barcode in the search box and choosing a result
 
-Step 3. The product is added to the cart.
+Step 3. The product is added to the cart. Expired products cannot be sold.
 
-Step 4. Adjust quantities as needed.
+Step 4. Adjust quantities as needed, or remove items.
 
-Step 5. Remove unwanted items.
+Step 5. If bargaining is enabled for the product, use Bargain to agree on a
+price. Automatic bargaining is for all users; managers can also type a price.
 
-Step 6. If bargaining is enabled, use the bargain flow to agree on a price
-within the allowed minimum.
+Step 6. If bulk pricing is set for the product, choose the bulk option when it
+applies.
 
-Step 7. If bulk pricing is configured, select the bulk option when applicable.
+Step 7. If cash tendering is enabled, enter the cash given by the customer and
+check the change.
 
-Step 8. Choose the payment method:
+Step 8. Complete the sale with one of these buttons:
 
   - Cash
-  - Card
-  - Mobile money
-  - Other supported method
+  - MoMo: mobile money. It works only when a provider is enabled (Part 12).
+  - Lend: sell on credit or layaway. Only managers and admins see it, when
+    lending is enabled (Part 11).
 
-Step 9. If cash tendering is enabled, enter the amount received and check the
-change calculation.
-
-Step 10. Complete the sale.
-
-Step 11. If receipt printing is enabled, check that the receipt is printed or
-saved to the configured printer destination.
-
-Step 12. The sale appears in Orders and Analytics.
+Step 9. If receipt printing is enabled, the receipt is printed after the sale is
+saved. If the printer fails, the sale is still recorded; print the receipt
+again from Orders.
 
 
 ===============================================================================
@@ -250,57 +306,48 @@ PART 7 - REVIEW ORDERS
 
 Step 1. Open Orders from the sidebar.
 
-Step 2. Find the order by date, invoice, customer, or search text.
+Step 2. Find the order by invoice number or cashier.
 
-Step 3. Each order shows:
+Step 3. Open the order to see its items, with SKU/barcode, description,
+category, unit price, quantity, and total.
 
-  - Order/invoice identifier
-  - Timestamp
-  - Cashier
-  - Items
-  - SKU/barcode
-  - Category
-  - Unit price
-  - Quantity
-  - Line total
+Step 4. In the search box, use the Up and Down arrows and Enter to move through
+the orders and open one.
 
-Step 4. Use the keyboard navigation shortcuts to move through orders and items
-quickly.
-
-Step 5. Use the order details to verify a sale or investigate a discrepancy.
+Step 5. Click View & Print to see the order and print its receipt again.
 
 
 ===============================================================================
 PART 8 - PROCESS A REFUND OR STORE CREDIT
 ===============================================================================
 
-Refunds require the refund feature to be enabled in Settings.
+Refunds are given as store credit, not cash. An admin must first enable the
+refund feature in Settings, and the product must be marked refundable.
 
-Step 1. Open Sales or Orders and locate the original sale.
+Refund an item:
 
-Step 2. Start the refund flow.
+Step 1. Open Orders and open the original order.
 
-Step 3. Select the items and quantities to refund.
+Step 2. Click Refund next to the item.
 
-Step 4. Confirm the refund.
+Step 3. Enter the quantity and the client's name. An item can be refunded in
+several parts, up to the quantity sold.
 
-Step 5. The system records the refund and updates inventory according to the
-refund rules.
+Step 4. Click Process Refund. The items go back into stock and Venda creates a
+store credit with a code.
 
-For store credit:
+Step 5. Click Print Credit Card and give the card to the customer.
 
-Step 1. Create a store credit during a sale or refund when the product and
-settings allow it.
+Use a store credit:
 
-Step 2. Give the customer the credit code.
+Step 1. In Orders, click Credit Process.
 
-Step 3. To redeem, open the store credit lookup.
+Step 2. Scan the barcode on the card or type the code.
 
-Step 4. Enter the credit code or scan it.
+Step 3. Check the client, amount, and expiry date, then click Process. A credit
+can be used once and not after it has expired.
 
-Step 5. Confirm the claim.
-
-Step 6. Store credits can also be cancelled when necessary.
+To see all credits, or to print or cancel one, click View Credit in Orders.
 
 
 ===============================================================================
@@ -310,24 +357,27 @@ PART 9 - USE ANALYTICS
 Step 1. Open Analytics from the sidebar. This requires manager1, manager2, or
 admin.
 
-Step 2. Choose the time period:
+Step 2. The Overview tab shows:
 
-  - Daily
-  - Monthly
-  - Yearly
-  - Historical
+  - Today's sales, revenue of the last 30 days, and items sold
+  - Revenue trends for the last 30 days and daily sales for the last 7
+  - Top-selling products
+  - Daily peak sales hours
+  - Monthly seasonal sales
+  - Inventory value over the last 7 days
 
-Step 3. Review:
+Step 3. Under a chart, use Export Excel to save its figures as a CSV file, which
+Excel opens, or Print PDF to print it.
 
-  - Sales trend line chart
-  - Items sold bar chart
-  - Daily peak hours
-  - Seasonal sales
-  - Weekly inventory chart
+Step 4. Open the tab Balance Sheet & Financial Reports to see the income
+statement, balance sheet, cash flow, profitability, inventory value, and
+receivables. Choose the period: this or last month, this or last year, all time,
+or custom dates.
 
-Step 4. Use the insights to plan stock, staffing, and promotions.
+Step 5. In Expenses & Entries, add money that does not pass through sales, such
+as rent, salaries, stock purchases, or a loan, so that the reports are complete.
 
-Step 5. Export reports when needed from the available export controls.
+Step 6. Print one report or the full report, or export it to CSV.
 
 
 ===============================================================================
@@ -336,17 +386,18 @@ PART 10 - MANAGE USERS
 
 Only admin and manager1 can manage users.
 
-Step 1. Open Users from the sidebar.
+Step 1. Open User Management from the sidebar.
 
 Step 2. Review the user tiles. Each tile shows a profile image or the first
 letter of the username.
 
-Step 3. Click a user to edit profile information or reset the password.
+Step 3. Use the buttons on a tile to edit the user, reset the password, disable
+or enable the account, or delete it.
 
-Step 4. To add a user, choose the create option and enter:
+Step 4. To add a user, click "+ Add New User" and enter:
 
   - Username
-  - Password
+  - Password, at least 6 characters
   - Role
   - Optional profile details
 
@@ -355,11 +406,19 @@ Step 5. Role limits:
   - Only one manager1 account is allowed.
   - A maximum of two admin accounts is allowed.
   - The main admin account cannot be disabled.
+  - Only an admin can create or change admin accounts.
 
 Step 6. To disable an account, use the enable/disable control. Disabled users
 cannot log in.
 
-Step 7. Ask each user to change their password after the first login.
+Step 7. Users cannot change their own password, except the default admin at the
+first login. When someone needs a new one, admin or manager1 resets it here.
+
+Step 8. In Time Tracking, choose a user to see login times and working hours,
+and download them as a PDF.
+
+Step 9. An admin also sees the System Activity Log. Filter it by user and time,
+and export it as a PDF.
 
 Recommended roles:
 
@@ -373,50 +432,60 @@ Recommended roles:
 PART 11 - SET UP AND USE LENDING
 ===============================================================================
 
-Step 1. Enable lending in Settings.
+Lending is for customers who take goods and pay over time:
 
-Step 2. Open Lending from the sidebar.
+  - Sales Credit: the customer takes the goods now.
+  - Layaway: the shop keeps the goods until they are paid.
 
-Step 3. Create a lending account for the customer. Enter:
+It requires manager1, manager2, or admin.
 
-  - Full name
-  - Sex
-  - Date of birth
-  - Place of birth
-  - Address
-  - Contact
-  - Email
+Step 1. An admin enables the lending feature in Settings.
+
+Step 2. Open Lending from the sidebar and click "+ Create Lending Account".
+Enter:
+
+  - Full name, sex, date and place of birth
+  - Address, contact, and email
   - Government ID type and number
-  - ID front and back images
+  - Pictures of the front and back of the ID
   - Maximum lending amount
 
-Step 4. Save the account.
+Venda checks, without internet, that the pictures show an ID document of the
+chosen type. If a good picture is refused, take a sharper one, or ask an admin
+to accept it.
 
-Step 5. Create a borrow card for the customer.
+Step 3. Save the account.
 
-Step 6. Choose the borrow type and enter:
+Step 4. To lend, open the Sales Terminal, put the products in the cart, and
+click Lend.
 
-  - Items or amount
-  - Downpayment percentage or amount
-  - Duration type and value
-  - Installment interval and amount
-  - Payment schedule
+Step 5. In Create Borrow Card, choose:
 
-Step 7. Save the borrow card.
+  - The borrower, found by name, government ID, or barcode
+  - The type: Sales Credit or Layaway
+  - The duration
+  - The downpayment percentage. It is recorded as paid when the card is created.
+  - The installment interval
+  - The late fee, if any
 
-Step 8. Record payments as the customer pays.
+Step 6. Click Process. A card is refused when the borrower would pass their
+maximum lending amount.
 
-Step 9. Review:
+Step 7. When the customer pays, open Lending, find the borrower, open the card,
+and use Record Payment or Pay Next Installment. Click Print Card to print it.
 
-  - Amount paid
-  - Remaining balance
-  - Next installment date
-  - Late fees
-  - Card status
+Step 8. The late fee is added once, at the next payment after a missed
+installment or the end date.
 
-Step 10. Use the lending dashboard to monitor active, paid, and overdue cards.
+Step 9. When the card is fully paid, Venda records it as a sale.
 
-Step 11. Extend or cancel a card when the store policy allows it.
+Step 10. The top of the Lending page shows the amounts paid, unpaid, pending,
+missed, expired, and cancelled.
+
+Step 11. A card that is not paid can be extended to a new end date or cancelled.
+
+Step 12. Use Verify Letter to print a letter that confirms the borrower's
+account.
 
 
 ===============================================================================
@@ -425,7 +494,7 @@ PART 12 - CONFIGURE MOBILE MONEY PAYMENTS
 
 Only an admin can configure payment gateways.
 
-Step 1. Open Settings and find the mobile payment configuration section.
+Step 1. Open Settings and find Mobile Payment Configurations.
 
 Step 2. Choose a provider:
 
@@ -437,7 +506,7 @@ Step 2. Choose a provider:
 Step 3. Select the environment:
 
   - sandbox for testing
-  - live for real payments
+  - production for real payments
 
 Step 4. Enter the provider credentials:
 
@@ -455,7 +524,8 @@ Step 6. Enable the gateway. Only one gateway can be active at a time.
 Step 7. Copy the displayed webhook endpoint into the provider dashboard if the
 provider requires webhook configuration.
 
-Step 8. Open the Sales terminal and choose mobile money.
+Step 8. Open the Sales Terminal and click MoMo. If the button is off, check that
+"Disable Mobile Money (MoMo) Button on Checkout" is off in Settings.
 
 Step 9. Enter the customer phone number.
 
@@ -480,7 +550,23 @@ Important:
 PART 13 - BACK UP AND RESTORE
 ===============================================================================
 
-Back up:
+The easy way, as admin, in Settings > Database Management:
+
+  - Export Database downloads a copy of all the shop's data.
+  - Backup Database does the same and also keeps a copy, with the date in its
+    name, in the data folder.
+  - Import Database replaces all current data with a backup. Venda first saves
+    the current data in the data folder, in a file whose name ends in
+    .pre_import_backup.
+  - Products and sales can also be exported and imported, as JSON files.
+
+These files do not contain encryption.key, which is needed to read saved mobile
+money credentials. Copy it by hand, as below. Keep backups on another device,
+such as a USB drive.
+
+The Danger Zone there deletes data and cannot be undone. Make a backup first.
+
+Back up by hand:
 
 Step 1. Stop Venda.
 
@@ -494,24 +580,26 @@ Step 2. Copy the database and encryption key from the data directory:
     %APPDATA%\GeneralStoreIMS\store_data.db
     %APPDATA%\GeneralStoreIMS\encryption.key
 
+If the folder also contains store_data_v1.db, copy it too: it is the database
+in use when Venda 2 is installed on the same computer.
+
 Step 3. Store the copies in a safe, access-controlled location.
 
-Restore:
+Restore by hand:
 
 Step 1. Stop Venda.
 
-Step 2. Replace store_data.db and encryption.key with the backup copies.
+Step 2. Replace the same files with the backup copies.
 
 Step 3. Start Venda and verify products, sales, users, and payment settings.
-
-You can also use Settings > database tools to export or import the database,
-and to export products or sales data. Create a backup before using reset
-actions because they are destructive.
 
 
 ===============================================================================
 PART 14 - BUILD A DESKTOP VERSION
 ===============================================================================
+
+The desktop version runs on computers without Python or Node.js. The build
+tests the finished app and stops if something in it does not work.
 
 Linux:
 
@@ -527,16 +615,18 @@ Step 3. Build:
 
 Step 4. Find the outputs in dist/:
 
-  Venda
-  venda.sh
-  venda-linux-x86_64.tar.gz
+  Venda/                       the app
+  venda-linux-x86_64.tar.gz    the same folder, to share
 
 Step 5. Run:
 
-  ./dist/venda.sh
+  ./dist/Venda/venda.sh
 
-To share, distribute the tar.gz archive. The recipient extracts it and runs
-./venda.sh.
+It opens in the browser. To share it, send the tar.gz archive. The recipient
+extracts it and runs venda.sh in the Venda folder.
+
+The recipient's Linux must be at least as recent as yours. For older computers,
+use the package from GitHub Actions (see below).
 
 Windows:
 
@@ -554,19 +644,29 @@ Step 4. Build:
 
 Step 5. Find the outputs in dist\:
 
-  Venda.exe
-  Venda.bat
-  venda-windows-x86_64.zip
+  Venda\                        the app
+  venda-windows-x86_64.zip      the same folder, to share
 
-Step 6. Run Venda.exe or Venda.bat.
+Step 6. Run dist\Venda\Venda.exe.
 
-To get a Windows build from Linux, use the GitHub Actions workflow in
-.github/workflows/build-desktop.yml.
+To share it, send the zip. The recipient must extract all of it first, then run
+Venda.exe in the Venda folder.
+
+To get both packages without a Windows computer, use GitHub Actions:
+
+Step 1. On GitHub, open the repository and choose Actions > Build desktop
+packages > Run workflow. Choose the branch to build.
+
+Step 2. When it has finished, download venda-linux and venda-windows from the
+Artifacts section of that run. You must be signed in to GitHub.
 
 
 ===============================================================================
 PART 15 - QUICK TROUBLESHOOTING
 ===============================================================================
+
+The Sales Terminal shows "System Not Configured"
+  Create a Manager 1 account (Part 2, Step 5).
 
 Cannot start setup
   Check Python 3.10+ and Node.js 18+. Run ./setup.sh --help for options.
@@ -585,11 +685,24 @@ Camera does not work
   Allow camera permission, close other camera apps, and use localhost or HTTPS.
 
 Printer does not print
-  Check printer type/device, cable or network connection, and device
-  permissions.
+  In Settings, choose "Installed printer" and print a test page. Check printer
+  type/device, cable or network connection, and device permissions.
 
-Desktop window does not open on Linux
-  Install GTK/WebKit packages or set BROWSER=true to use the browser.
+The Windows app does not start
+  Extract the whole zip first. The reason is in venda.log, in
+  %APPDATA%\GeneralStoreIMS.
+
+The Windows app opens in the browser instead of a window
+  Install or repair the Microsoft Edge WebView2 Runtime. Venda works in both
+  cases. The reason is in venda.log, in %APPDATA%\GeneralStoreIMS.
+
+The Windows app shows a white window
+  Wait 30 seconds: Venda then opens in your browser. If it does not, leave the
+  window open and go to http://127.0.0.1:8000 in your browser. Older versions
+  stay white: install the latest package.
+
+The Linux app reports that GLIBC was not found
+  Use the package from GitHub Actions (see Part 14).
 
 Payment fails
   Check the active gateway, environment, credentials, internet connection, and
@@ -598,9 +711,19 @@ Payment fails
 Database is locked
   Close duplicate backend processes and retry.
 
-Forgot admin password
-  Use create_admin.py or restore a backup. Keep a recovery plan for the main
-  admin account.
+Forgot the password of a user
+  An admin or manager1 resets it in User Management.
+
+Forgot the admin password
+  If there is a second admin, they can reset it in User Management. Otherwise,
+  on the shop's computer, with the source code installed:
+
+    cd venda/backend
+    source venv/bin/activate      (Windows: venv\Scripts\activate)
+    python create_admin.py rescue NewPassword1
+
+  Sign in as rescue, reset the password of admin, sign in as admin, and delete
+  rescue.
 
 For more details, see docs/Venda_System_Documentation.txt.
 

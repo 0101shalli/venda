@@ -67,7 +67,7 @@ export default function MetaModal({ isOpen, product, onClose }: MetaModalProps) 
           <button
             onClick={onClose}
             type="button"
-            className="text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
+            className="text-slate-600 dark:text-slate-300 hover:text-slate-700 dark:hover:text-slate-300"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -81,7 +81,7 @@ export default function MetaModal({ isOpen, product, onClose }: MetaModalProps) 
             onClick={() => setCurrentSlide("data")}
             className={`flex-1 py-2 px-4 rounded-lg font-semibold transition-colors ${
               currentSlide === "data"
-                ? "bg-indigo-600 dark:bg-sky-500 text-white"
+                ? "bg-indigo-600 dark:bg-sky-700 text-white"
                 : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
             }`}
           >
@@ -91,7 +91,7 @@ export default function MetaModal({ isOpen, product, onClose }: MetaModalProps) 
             onClick={() => setCurrentSlide("sales")}
             className={`flex-1 py-2 px-4 rounded-lg font-semibold transition-colors ${
               currentSlide === "sales"
-                ? "bg-indigo-600 dark:bg-sky-500 text-white"
+                ? "bg-indigo-600 dark:bg-sky-700 text-white"
                 : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
             }`}
           >
@@ -104,26 +104,26 @@ export default function MetaModal({ isOpen, product, onClose }: MetaModalProps) 
           <div className="space-y-6">
             <div className="grid grid-cols-2 gap-4">
               <div className="bg-slate-50 dark:bg-slate-800 rounded-lg p-4">
-                <p className="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold mb-1">{t("common.name")}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 uppercase font-semibold mb-1">{t("common.name")}</p>
                 <p className="text-lg font-bold text-slate-900 dark:text-white">{product.name}</p>
               </div>
               <div className="bg-slate-50 dark:bg-slate-800 rounded-lg p-4">
-                <p className="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold mb-1">{t("meta.category")}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 uppercase font-semibold mb-1">{t("meta.category")}</p>
                 <p className="text-lg font-bold text-slate-900 dark:text-white">{product.category}</p>
               </div>
               <div className="bg-slate-50 dark:bg-slate-800 rounded-lg p-4">
-                <p className="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold mb-1">{t("meta.barcode")}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 uppercase font-semibold mb-1">{t("meta.barcode")}</p>
                 <p className="text-lg font-mono font-bold text-slate-900 dark:text-white">{product.barcode}</p>
               </div>
               <div className="bg-slate-50 dark:bg-slate-800 rounded-lg p-4">
-                <p className="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold mb-1">{t("meta.sku")}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 uppercase font-semibold mb-1">{t("meta.sku")}</p>
                 <p className="text-lg font-bold text-slate-900 dark:text-white">{product.id}</p>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div className="bg-emerald-50 dark:bg-emerald-900/20 rounded-lg p-4 border border-emerald-200 dark:border-emerald-900">
-                <p className="text-xs text-emerald-600 dark:text-emerald-400 uppercase font-semibold mb-1">{t("meta.sellingPrice")}</p>
+                <p className="text-xs text-emerald-700 dark:text-emerald-400 uppercase font-semibold mb-1">{t("meta.sellingPrice")}</p>
                 <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-400">{formatPrice(product.selling_price)}</p>
               </div>
               <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4 border border-blue-200 dark:border-blue-900">
@@ -134,33 +134,33 @@ export default function MetaModal({ isOpen, product, onClose }: MetaModalProps) 
 
             <div className="grid grid-cols-3 gap-4">
               <div className="bg-slate-50 dark:bg-slate-800 rounded-lg p-4">
-                <p className="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold mb-1">{t("meta.currentStock")}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 uppercase font-semibold mb-1">{t("meta.currentStock")}</p>
                 <p className="text-2xl font-bold text-slate-900 dark:text-white">{product.current_stock}</p>
               </div>
               <div className="bg-slate-50 dark:bg-slate-800 rounded-lg p-4">
-                <p className="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold mb-1">{t("meta.minLevel")}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 uppercase font-semibold mb-1">{t("meta.minLevel")}</p>
                 <p className="text-2xl font-bold text-slate-900 dark:text-white">{product.min_stock_level}</p>
               </div>
               <div className="bg-slate-50 dark:bg-slate-800 rounded-lg p-4">
-                <p className="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold mb-1">{t("meta.reorderPoint")}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 uppercase font-semibold mb-1">{t("meta.reorderPoint")}</p>
                 <p className="text-2xl font-bold text-slate-900 dark:text-white">{product.reorder_point}</p>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div className="bg-slate-50 dark:bg-slate-800 rounded-lg p-4">
-                <p className="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold mb-1">{t("meta.supplier")}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 uppercase font-semibold mb-1">{t("meta.supplier")}</p>
                 <p className="text-sm font-bold text-slate-900 dark:text-white">{product.supplier || t("meta.notSpecified")}</p>
               </div>
               <div className="bg-slate-50 dark:bg-slate-800 rounded-lg p-4">
-                <p className="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold mb-1">{t("meta.warehouseLocation")}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 uppercase font-semibold mb-1">{t("meta.warehouseLocation")}</p>
                 <p className="text-sm font-bold text-slate-900 dark:text-white">{product.warehouse_location || t("meta.notSpecified")}</p>
               </div>
             </div>
 
             {product.description && (
               <div className="bg-slate-50 dark:bg-slate-800 rounded-lg p-4">
-                <p className="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold mb-2">{t("common.description")}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 uppercase font-semibold mb-2">{t("common.description")}</p>
                 <p className="text-sm text-slate-700 dark:text-slate-300">{product.description}</p>
               </div>
             )}
@@ -185,10 +185,10 @@ export default function MetaModal({ isOpen, product, onClose }: MetaModalProps) 
           <div className="space-y-6">
             {isLoading ? (
               <div className="flex items-center justify-center py-8">
-                <div className="text-slate-400 dark:text-slate-500">{t("meta.loadingSales")}</div>
+                <div className="text-slate-600 dark:text-slate-300">{t("meta.loadingSales")}</div>
               </div>
             ) : error ? (
-              <div className="bg-red-50 dark:bg-red-900/20 rounded-lg p-4 text-red-600 dark:text-red-400">
+              <div className="bg-red-50 dark:bg-red-900/20 rounded-lg p-4 text-red-700 dark:text-red-400">
                 {error}
               </div>
             ) : salesData ? (
@@ -196,7 +196,7 @@ export default function MetaModal({ isOpen, product, onClose }: MetaModalProps) 
                 {/* Summary Cards */}
                 <div className="grid grid-cols-3 gap-4">
                   <div className="bg-emerald-50 dark:bg-emerald-900/20 rounded-lg p-4 border border-emerald-200 dark:border-emerald-900">
-                    <p className="text-xs text-emerald-600 dark:text-emerald-400 uppercase font-semibold mb-1">{t("meta.totalSold")}</p>
+                    <p className="text-xs text-emerald-700 dark:text-emerald-400 uppercase font-semibold mb-1">{t("meta.totalSold")}</p>
                     <p className="text-3xl font-bold text-emerald-700 dark:text-emerald-400">{salesData.total_sold}</p>
                   </div>
                   <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4 border border-blue-200 dark:border-blue-900">
@@ -220,7 +220,7 @@ export default function MetaModal({ isOpen, product, onClose }: MetaModalProps) 
                         const percentage = (item.quantity_sold / maxQuantity) * 100;
                         return (
                           <div key={item.sale_date} className="flex items-center gap-3">
-                            <div className="w-24 text-xs font-medium text-slate-600 dark:text-slate-400">
+                            <div className="w-24 text-xs font-medium text-slate-700 dark:text-slate-300">
                               {new Date(item.sale_date).toLocaleDateString("en-US", {
                                 month: "short",
                                 day: "numeric",
@@ -228,7 +228,7 @@ export default function MetaModal({ isOpen, product, onClose }: MetaModalProps) 
                             </div>
                             <div className="flex-1 bg-slate-200 dark:bg-slate-700 rounded-full h-6 overflow-hidden">
                               <div
-                                className="bg-gradient-to-r from-indigo-500 to-purple-500 h-full flex items-center justify-end pr-2 text-xs font-bold text-white transition-all"
+                                className="bg-gradient-to-r from-indigo-600 to-purple-600 h-full flex items-center justify-end pr-2 text-xs font-bold text-white transition-all"
                                 style={{ width: `${percentage}%` }}
                               >
                                 {percentage > 15 && `${item.quantity_sold}`}
@@ -237,7 +237,7 @@ export default function MetaModal({ isOpen, product, onClose }: MetaModalProps) 
                             <div className="w-12 text-right text-xs font-bold text-slate-900 dark:text-white">
                               {item.quantity_sold}
                             </div>
-                            <div className="w-20 text-right text-xs text-slate-600 dark:text-slate-400">
+                            <div className="w-20 text-right text-xs text-slate-700 dark:text-slate-300">
                               {formatPrice(item.revenue)}
                             </div>
                           </div>
@@ -245,7 +245,7 @@ export default function MetaModal({ isOpen, product, onClose }: MetaModalProps) 
                       })}
                     </div>
                   ) : (
-                    <p className="text-center py-6 text-slate-500 dark:text-slate-400">{t("meta.noSalesData")}</p>
+                    <p className="text-center py-6 text-slate-600 dark:text-slate-300">{t("meta.noSalesData")}</p>
                   )}
                 </div>
 
@@ -267,7 +267,7 @@ export default function MetaModal({ isOpen, product, onClose }: MetaModalProps) 
                               {new Date(item.sale_date).toLocaleDateString()}
                             </td>
                             <td className="px-4 py-2 font-bold text-slate-900 dark:text-white">{item.quantity_sold}</td>
-                            <td className="px-4 py-2 font-bold text-emerald-600 dark:text-emerald-400">
+                            <td className="px-4 py-2 font-bold text-emerald-700 dark:text-emerald-400">
                               {formatPrice(item.revenue)}
                             </td>
                           </tr>
@@ -278,7 +278,7 @@ export default function MetaModal({ isOpen, product, onClose }: MetaModalProps) 
                 )}
               </>
             ) : (
-              <div className="text-center py-8 text-slate-500 dark:text-slate-400">{t("meta.noSalesData")}</div>
+              <div className="text-center py-8 text-slate-600 dark:text-slate-300">{t("meta.noSalesData")}</div>
             )}
           </div>
         )}

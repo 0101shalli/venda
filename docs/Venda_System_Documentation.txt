@@ -1,7 +1,7 @@
 VENDA - GENERAL STORE INVENTORY MANAGEMENT SYSTEM
 SYSTEM DOCUMENTATION
 Version 1.0
-Last updated: 11 November 2026
+Last updated: 31 December 2026
 
 ===============================================================================
 CONTENTS
@@ -31,10 +31,11 @@ CONTENTS
 1. OVERVIEW
 ===============================================================================
 
-Venda is a local-first retail store management system for general stores. It
-combines a point-of-sale terminal, inventory management, sales analytics,
-customer lending, store credit, user management, receipt printing, barcode
-scanning, and mobile money payment support in one application.
+Venda, powered by Shalli, is a local-first retail store management system for
+general stores. It combines a point-of-sale terminal, inventory management,
+sales analytics, customer lending, store credit, user management, receipt
+printing, barcode scanning, and mobile money payment support in one
+application.
 
 The system is made of:
 
@@ -58,7 +59,7 @@ configurable currency. The default currency is XAF.
 
 Development and source setup:
 
-- Linux, macOS, or WSL on Windows.
+- Linux, macOS, or Windows 10/11.
 - Python 3.10 or newer. The repository targets Python 3.10.5.
 - Node.js 18 or newer, including npm.
 - Git (to pull the repository).
@@ -67,14 +68,16 @@ Development and source setup:
 Optional for desktop builds:
 
 - PyInstaller 6 or newer. The build script installs it automatically.
-- Linux desktop window support: GTK 3 and WebKit2GTK. If these are missing,
-  Venda falls back to opening the app in the default browser.
+- On Linux, the package opens the app in the default browser. On Windows it
+  opens its own window if the Microsoft Edge WebView2 Runtime is installed
+  (it is part of Windows 11) and works, otherwise the default browser.
 - Windows desktop builds must be created on Windows or through the GitHub
   Actions workflow. PyInstaller does not cross-compile.
 
 Optional hardware:
 
-- USB, serial, network, or file-based ESC/POS receipt printer.
+- ESC/POS receipt printer: installed in Windows or Linux, or connected by USB,
+  serial port, network, or a device file.
 - USB barcode scanner (keyboard-wedge mode) or camera/webcam for scanning.
 - A supported mobile money provider account if mobile payments are used.
 
@@ -92,7 +95,10 @@ Optional hardware:
 - Production build output: venda/frontend/dist/
 - Main routes: /sales, /orders, /inventory, /analytics, /users, /settings,
   /lending.
-- Login state is stored in browser localStorage under the key store_im_auth.
+- The sign-in token is stored in browser localStorage under the key
+  store_im_auth and sent with every request.
+- The current language is sent with every request (X-Lang), so that documents
+  made by the backend use it too.
 - The interface uses role-based route permissions and a first-login password
   change modal.
 
@@ -107,6 +113,9 @@ Optional hardware:
   build exists.
 - Payment provider adapters are in venda/backend/payments.py.
 - Receipt printing helpers are in venda/backend/utils.py.
+- Wording of printed documents is in venda/backend/print_text.py.
+- Sign-in tokens and the roles allowed on each route are in
+  venda/backend/access.py. A route that is not listed there is refused.
 
 3.3 Database
 
@@ -116,8 +125,9 @@ Optional hardware:
 - Default location on Windows:
   %APPDATA%\GeneralStoreIMS\store_data.db
 - Override the data directory with the STORE_DB_PATH environment variable.
-  STORE_DB_PATH is treated as a directory; the database file is always named
-  store_data.db inside it.
+  STORE_DB_PATH is treated as a directory; the database file inside it is
+  named store_data.db, or store_data_v1.db when Venda 2 uses the same folder
+  (see section 16).
 - Tables are created automatically on backend startup.
 - Schema changes are applied by manual PRAGMA table_info and ALTER TABLE
   statements in app.py. There is no migration framework.
@@ -127,9 +137,15 @@ Optional hardware:
 - Build script: venda/build.py
 - PyInstaller spec: venda/app.spec
 - The spec bundles the frontend build and required Python modules.
-- On Linux, the app uses pywebview when GTK/WebKit is available; otherwise it
-  opens the default browser.
-- On Windows, the packaged executable opens a desktop window or the browser.
+- The result is a folder with the program and everything it needs. Python and
+  Node.js are not needed on the computer that runs it.
+- The build script starts the finished package and tests it (see 15.3).
+- On Windows, the package opens a desktop window, or the default browser if
+  the WebView2 Runtime is missing or the window is still empty after 30
+  seconds. On Linux it opens the default browser.
+- The Windows window keeps its cache, sign-in, theme, and language in
+  %LOCALAPPDATA%\GeneralStoreIMS\window (or in STORE_DB_PATH if it is set). It
+  runs without graphics acceleration, because faulty drivers can leave it white.
 - Build output: venda/dist/
 
 
@@ -142,11 +158,18 @@ Repository root:
   setup.sh                    Local setup script
   docs/                       System documentation and tutorial
   venda/                      Application root
-  venda/run.sh                Development launcher for backend + frontend
+  venda/run.sh                Starts Venda (runs launch.py)
+  venda/run.bat               Starts Venda on Windows (runs launch.py)
+  venda/autostart.sh          Starts Venda when the computer starts (Linux)
+  venda/launch.py             Starts the backend + frontend and restarts them
+  venda/deps.py               Installs dependencies only when needed
   venda/build.py              Desktop build and packaging script
   venda/app.spec              PyInstaller specification
   venda/backend/              FastAPI backend
   venda/backend/app.py        API routes, startup, database migration helpers
+  venda/backend/access.py     Sign-in tokens and roles allowed on each route
+  venda/backend/print_text.py Wording of printed documents, English and French
+  venda/backend/windows_printing.py  Printing through Windows
   venda/backend/models.py     SQLModel database models
   venda/backend/database.py   Database engine and session management
   venda/backend/payments.py   Mobile money provider adapters and encryption
@@ -159,6 +182,8 @@ Repository root:
   venda/frontend/src/components/  Reusable UI components
   venda/frontend/src/context/ Theme, language, and currency providers
   venda/frontend/src/i18n/    English/French translations
+  venda/frontend/public/      Icons of the system
+  venda/venda.ico             Icon of the Windows program
   venda/frontend/dist/        Built frontend (generated)
   venda/dist/                 Desktop executables and packages (generated)
   .github/workflows/          Desktop build CI workflow
@@ -179,8 +204,9 @@ The setup script:
 
 - Detects Python 3.10+ and Node.js 18+.
 - Creates venda/backend/venv if needed.
-- Installs backend dependencies from venda/backend/requirements.txt.
-- Installs frontend dependencies with npm ci or npm install.
+- Installs backend and frontend dependencies, only if some are missing or out
+  of date. If they are complete, no internet connection is needed.
+- Builds the frontend, as a backup for when its server cannot run.
 - Creates the local data directory.
 - Makes run.sh executable.
 - Prints the start command, URLs, default login, and documentation paths.
@@ -247,31 +273,29 @@ Data directory:
       data directory.
 
   STORE_API_PORT
-      Port used by the packaged desktop backend. Default: 8000.
+      Port used by the backend (run.sh and the desktop app). Default: 8000.
 
-  BROWSER
-      If set to true, the desktop entry point opens the browser instead of a
-      native desktop window.
+  STORE_WEB_PORT
+      Port used by the frontend started with run.sh. Default: 3000.
+
+  VENDA_NO_WINDOW
+      If set to 1, the packaged app runs without opening a window or browser.
+
+  WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
+      Options for the Windows window. Venda uses --disable-gpu if it is not set.
 
   XDG_CONFIG_HOME
       Standard Linux configuration directory override.
 
 5.4 Windows source setup
 
-The setup.sh script is intended for Linux, macOS, and WSL. For native Windows
-source setup, use PowerShell or Command Prompt:
+Install Python 3.10 and Node.js 18 or newer, then run:
 
-  cd venda\backend
-  py -3.10 -m venv venv
-  venv\Scripts\activate
-  python -m pip install --upgrade pip setuptools wheel
-  pip install -r requirements.txt
+  cd venda
+  run.bat
 
-  cd ..\frontend
-  npm ci
-  npm run build
-
-Then run the backend and frontend manually, or use the desktop build script.
+The first start creates the Python environment and downloads the
+dependencies. Later starts work like run.sh on Linux (see 6.1).
 
 
 ===============================================================================
@@ -283,7 +307,7 @@ Then run the backend and frontend manually, or use the desktop build script.
 From the application directory:
 
   cd venda
-  ./run.sh
+  ./run.sh          (Windows: run.bat)
 
 This starts:
 
@@ -291,6 +315,21 @@ This starts:
 - Frontend: http://localhost:3000
 
 Important: the frontend runs on port 3000, not the Vite default 5173.
+
+Dependencies are downloaded only when some are missing or do not match
+requirements.txt or package-lock.json, and only when there is an internet
+connection. Offline, Venda starts with what is already installed.
+
+If the backend or frontend stops or freezes, it is restarted automatically. If
+the frontend server cannot run, http://localhost:3000 redirects to the last
+built frontend on http://127.0.0.1:8000 (sign in again there).
+
+To start Venda after every reboot (Linux), run ./autostart.sh enable once. It
+prints the address: http://localhost:3010 when Venda 2 also starts at boot,
+otherwise http://localhost:3000. Other commands: ./autostart.sh status and
+./autostart.sh disable; systemctl --user restart venda-v1.
+
+When changing the backend code, use ./run.sh --dev to reload it on each save.
 
 To stop the services, press Ctrl+C in the terminal.
 
@@ -327,27 +366,15 @@ the same port.
   source backend/venv/bin/activate
   python build.py
 
-Linux outputs:
-
-  dist/Venda
-  dist/venda.sh
-  dist/venda-linux-{arch}.tar.gz
-
-Windows outputs:
-
-  dist/Venda.exe
-  dist/Venda.bat
-  dist/venda-windows-{arch}.zip
-
 Run on Linux:
 
-  ./dist/venda.sh
+  ./dist/Venda/venda.sh
 
 Run on Windows:
 
-  dist\Venda.exe
-  or
-  dist\Venda.bat
+  dist\Venda\Venda.exe
+
+See section 15 for the packages to distribute.
 
 
 ===============================================================================
@@ -360,9 +387,16 @@ On first backend startup, Venda creates a default administrator account:
   Password: admin123
   Role: admin
 
+The same details are written to credentials/initial_password.txt, in
+venda/backend/ or, for the packaged app, in the data directory.
+
 The account is marked for first-login password change. After signing in, the
 frontend displays a forced password-change dialog. Change the password before
 using the system.
+
+Then create a Manager 1 account in User Management. The Sales Terminal stays
+locked ("System Not Configured") until one exists. The system currency is chosen
+in that form.
 
 Security recommendation: change the default password immediately and create
 separate accounts for each staff member. Do not share the admin account.
@@ -390,12 +424,13 @@ Frontend route access:
 Notes:
 
 - The Lending menu is visible only when the lending_enabled setting is true.
-- manager1 and admin can manage inventory and users.
+- manager1 and admin can manage inventory and users. Only an admin can manage
+  administrator accounts.
 - manager2 can view analytics and lending but cannot manage inventory or users.
 - Only one manager1 account is allowed.
 - A maximum of two administrator accounts is allowed.
 - The main admin account cannot be disabled.
-- The backend validates roles on user creation and role changes.
+- The backend checks the role on every API request, not only in the menus.
 
 Recommended use:
 
@@ -411,26 +446,29 @@ Recommended use:
 
 9.1 Sales Terminal (/sales)
 
-- Search products by name, barcode, category, or SKU.
+- Locked until a Manager 1 account exists.
+- Search products by name or barcode.
 - Add products to the cart manually or by scanning.
 - Hardware barcode scanner support using keyboard-wedge input.
 - Camera/webcam barcode scanning using html5-qrcode.
 - Adjust quantities and remove items.
 - Bargain pricing when enabled for a product and in settings.
 - Bulk pricing when configured for a product.
-- Cash, card, mobile money, and other payment methods.
+- Payment by cash or mobile money. Managers and admins can also lend the cart
+  as sales credit or layaway when lending is enabled.
 - Cash tendering/change calculation when enabled.
-- Receipt generation and optional ESC/POS printing.
-- Refund processing when the refund feature is enabled.
-- Store credit creation and redemption.
-- Customer/order metadata where applicable.
+- Receipt generation and optional ESC/POS printing. The receipt prints after
+  the sale is saved, so a slow printer does not delay checkout.
 
 9.2 Orders (/orders)
 
 - Displays sales grouped by order/sale.
 - Shows item SKU/barcode, category, unit price, quantity, and line total.
 - Shows order timestamp and cashier information.
-- Supports searching and reviewing past transactions.
+- Search by invoice number or cashier, and printing of past receipts.
+- Refunds of refundable products as store credit, in full or in part, when the
+  refund feature is enabled.
+- Store credits: use (Credit Process), list, print, and cancel (View Credit).
 - Supports keyboard navigation for faster review.
 
 9.3 Inventory (/inventory)
@@ -442,11 +480,10 @@ Recommended use:
 - Supplier name, email, phone, and warehouse location.
 - Batch tracking with manufacturing and expiry dates.
 - Expiry warnings and expired/soon-expired states.
-- Stock adjustments with inventory transaction history.
+- Stock changes made by editing a product are recorded as inventory
+  transactions, as are sales and refunds.
 - Product sales history.
-- Bulk profit updates and per-product profit updates.
-- Barcode label generation and printing.
-- Import/export of products.
+- Barcode label printing, on A4 sheets, as PDF, or on the POS printer.
 
 9.4 Analytics (/analytics)
 
@@ -456,21 +493,29 @@ Recommended use:
 - Daily peak-hour analysis.
 - Seasonal sales analysis.
 - Weekly inventory visualization.
-- Detailed analytics endpoint for richer dashboards.
-- Period selection such as daily, monthly, yearly, and historical.
+- The overview uses fixed periods, such as today and the last 7 or 30 days.
+- Financial reports: income statement, balance sheet, cash flow,
+  profitability, inventory value, and receivables, for a chosen period.
+- Entries for money the POS cannot see, such as expenses, capital, and loans.
+- Printing and CSV export of charts and reports.
 
 9.5 Lending (/lending)
 
 - Lending accounts for customers.
 - Customer identity details, contact information, address, and ID images.
+- Automatic check, without internet, that the pictures show an ID document of
+  the chosen type. An admin can override it; this is logged.
 - Maximum lending amount per customer.
-- Borrow cards for sales credit or cash loans.
+- Borrow cards for sales credit or layaway, created from the cart in the Sales
+  Terminal (Lend button).
 - Downpayment support.
 - Installment schedules with duration and interval.
 - Payment recording and remaining balance tracking.
-- Late fee calculation.
+- Late fee, added once at the next payment after a missed installment or the
+  end date.
 - Card status updates, cancellation, and extension.
-- Conversion of a borrow card into a sale when applicable.
+- Conversion of a borrow card into a sale once it is fully paid.
+- Account verification letter for a borrower.
 - Lending statistics dashboard.
 - The entire module is hidden unless lending_enabled is true.
 
@@ -480,18 +525,28 @@ Recommended use:
 - User tiles show profile image or the first letter of the username.
 - Edit user profile information.
 - Change roles.
-- Reset passwords.
+- Reset passwords. Users cannot change their own, except at the first login of
+  the default admin account.
 - Enable or disable accounts.
 - Role limits: one manager1, maximum two admins.
+- The system currency is chosen when creating the manager1 account.
+- Time tracking: login times and working hours of a user, with a PDF report.
+- System activity log with PDF export (admin only).
 - The main admin account cannot be disabled.
 
 9.7 Settings (/settings)
 
+Every user has the personal profile, theme, and language. The other sections are
+for admins only.
+
 - Personal profile: full name, email, bio, profile image, social links.
-- Store profile: store name, logo, contact numbers, email, website, location.
-- Currency selection. Default XAF.
+- Store profile: store name, description, unique ID number, logo, contact
+  numbers, email, website, location. The description and ID number print
+  directly under the store name on receipts and documents, which use the
+  current app language.
 - Receipt printing toggle.
-- Printer type and device configuration.
+- Mobile money button toggle.
+- Printer selection and test page.
 - Barcode scanner disable toggle.
 - Bargain feature toggle.
 - System logs toggle.
@@ -499,12 +554,23 @@ Recommended use:
 - Lending feature toggle.
 - Cash tendering toggle.
 - Default profit percentage and bulk profit updates.
-- Database export/import, reset database, reset products, reset sales.
-- Product and sales import/export.
+- Database backup, export, and import; reset database, products, or sales.
+- Product and sales import/export (JSON).
 - Mobile payment gateway configuration.
-- Theme and language preferences.
+- Theme and language preferences. The theme chosen here is used whatever the
+  theme of the computer.
 
-9.8 Mobile payments
+9.8 Printed documents
+
+Receipts, labels, reports, letters, work sessions, and activity logs are
+printed in the language the app is using at that moment, English or French,
+including dates and amounts.
+
+Each document shows, directly under the store name, the store description and
+the unique ID number entered in Settings > Store Branding. Empty fields are
+left out.
+
+9.9 Mobile payments
 
 Supported providers:
 
@@ -543,8 +609,10 @@ Key system settings stored in the database:
   currency                    Currency code, default XAF
   default_profit_percentage   Default profit percentage for new products
   receipt_printing            "true" or "false"
-  card_button_disabled        "true" or "false"
+  card_button_disabled        "true" hides the mobile money button
   store_name                  Store display name
+  store_description           Text under the store name on documents (200 max.)
+  store_id_number             Shop unique ID number on documents (50 max.)
   store_logo                  Store logo as a data URL
   store_contact1              Primary contact number
   store_contact2              Secondary contact number
@@ -552,8 +620,9 @@ Key system settings stored in the database:
   store_website               Store website
   store_location              Store physical location
   barcode_scanner_disabled    "true" or "false"
-  printer_type                file, network, usb, serial, or dummy
-  printer_device              Device path, host:port, vid:pid, or port:baud
+  printer_type                system, file, network, usb, serial, or dummy
+  printer_device              Printer name, device path, host:port, vid:pid, or
+                              port:baud
   bargain_enabled             "true" or "false"
   system_logs_enabled         "true" or "false"
   refund_feature_enabled      "true" or "false"
@@ -588,13 +657,15 @@ The main SQLModel tables are:
       Invoice number, total amount, payment method, cashier, and timestamp.
 
   SaleItem
-      Sale reference, product, quantity, unit price, and bulk details.
+      Sale reference, product, quantity, unit price, unit cost, and bulk
+      details.
 
   SystemSetting
       Key/value store for application settings.
 
   UserSession
-      Login and logout timestamps and session duration.
+      Login and logout timestamps, session duration, and the hash of the
+      sign-in token.
 
   ActivityLog
       User, action, details, entity type/id, and timestamp.
@@ -623,6 +694,10 @@ The main SQLModel tables are:
       Payment reference, provider transaction ID, gateway, amount, currency,
       phone number, operator, status, sale reference, and timestamps.
 
+  FinancialEntry
+      Type, category, description, amount, date, and author of money movements
+      entered for the financial reports.
+
 
 ===============================================================================
 12. API OVERVIEW
@@ -631,7 +706,13 @@ The main SQLModel tables are:
 API documentation is available at http://localhost:8000/docs when the backend
 is running.
 
+Except for signing in, the health check, and payment webhooks, requests need
+the token returned by POST /api/login, sent as "Authorization: Bearer <token>".
+
 Main route groups:
+
+  Health
+      GET  /api/health
 
   Authentication and sessions
       POST /api/login
@@ -645,6 +726,19 @@ Main route groups:
   Analytics
       GET /api/analytics
       GET /api/analytics/detailed
+
+  Financial reports
+      GET    /api/finance/report
+      GET    /api/finance/entries
+      POST   /api/finance/entries
+      DELETE /api/finance/entries/{entry_id}
+
+  Printing
+      GET  /api/printers
+      POST /api/print/test
+      POST /api/print/receipt
+      POST /api/print/labels
+      POST /api/sales/{sale_id}/receipt
 
   Settings
       GET /api/settings
@@ -713,10 +807,9 @@ Main route groups:
       GET    /api/inventory/generate-batch-number
 
   Administration and backups
+      GET  /api/admin/backup-db     (POST also works)
       GET  /api/admin/export-db
       POST /api/admin/import-db
-      GET  /api/admin/backup-db
-      POST /api/admin/backup-db
       POST /api/admin/reset-db
       POST /api/admin/reset-products
       POST /api/admin/reset-sales
@@ -728,6 +821,7 @@ Main route groups:
   Lending
       GET    /api/lending/stats
       GET    /api/lending/accounts/search
+      POST   /api/lending/check-id
       POST   /api/lending/accounts
       GET    /api/lending/accounts/{account_id}
       PUT    /api/lending/accounts/{account_id}
@@ -747,11 +841,11 @@ Main route groups:
 Venda is intended for a trusted local computer on a private store network.
 
 - Passwords are hashed with bcrypt through Passlib.
-- Login state is kept in browser localStorage. There is no JWT, token expiry,
-  or server-side session cookie.
-- The frontend enforces route permissions. Some sensitive backend endpoints
-  also check for an admin actor through the X-Username header, but the system
-  is not designed as a hardened multi-tenant web service.
+- Signing in returns a random token that is valid for 12 hours. The database
+  keeps only its SHA-256 hash. Signing out, disabling the account, or changing
+  the password ends access.
+- Every API route is assigned to roles in access.py; others are refused.
+- The backend only accepts connections from the same computer.
 - CORS is limited to localhost ports 3000 and 8000.
 - Payment gateway API keys and webhook secrets are encrypted at rest with
   AES-256-GCM.
@@ -787,20 +881,27 @@ The payment credential encryption key is:
 Manual backup:
 
   1. Stop Venda.
-  2. Copy store_data.db and encryption.key to a safe location.
+  2. Copy store_data.db, store_data_v1.db (if it exists), and encryption.key
+     to a safe location.
   3. Keep the backup encrypted and access-controlled.
 
 Restore:
 
   1. Stop Venda.
-  2. Replace store_data.db and encryption.key with the backup copies.
+  2. Replace the same files with the backup copies.
   3. Start Venda and verify sales, inventory, and payment settings.
 
 In-app administration:
 
-- Settings includes database export/import and reset actions.
-- Product and sales data can be exported to Excel-compatible files and
-  imported back.
+- Settings > Database Management exports, backs up, and imports the database,
+  and has the reset actions.
+- "Backup Database" also keeps a copy named store_data_<date>_<time>.db in the
+  data directory.
+- An import is checked first. The data it replaces is kept in the data
+  directory, in a file ending in .pre_import_backup. Backups made by Venda 2 are
+  converted.
+- These files do not include encryption.key. Copy it separately.
+- Product and sales data can be exported to JSON files and imported back.
 - Activity logs can be exported to PDF.
 
 Warning: reset actions are destructive. Create a backup before using them.
@@ -818,19 +919,20 @@ Warning: reset actions are destructive. Create a backup before using them.
 
 Outputs:
 
-  dist/Venda
-  dist/venda.sh
-  dist/venda-linux-x86_64.tar.gz (or arm64)
+  dist/Venda/                            The app, ready to run
+  dist/venda-linux-x86_64.tar.gz         The same folder, to distribute
+                                         (or arm64)
 
-Distribute the archive. The recipient extracts it and runs:
+The recipient runs:
 
-  tar -xzf venda-linux-x86_64.tar.gz -C ~/Venda
-  cd ~/Venda
-  ./venda.sh
+  tar -xzf venda-linux-x86_64.tar.gz
+  ./Venda/venda.sh
 
-If needed:
+Keep all the files of the folder together.
 
-  chmod +x Venda venda.sh
+The package only runs on Linux systems at least as recent as the one that
+built it. To support older computers, use the package made by the CI workflow
+(15.4), which is built on Ubuntu 22.04.
 
 15.2 Windows build
 
@@ -842,13 +944,29 @@ Run on Windows:
 
 Outputs:
 
-  dist\Venda.exe
-  dist\Venda.bat
-  dist\venda-windows-x86_64.zip
+  dist\Venda\                             The app, ready to run
+  dist\venda-windows-x86_64.zip           The same folder, to distribute
 
-Distribute the zip. The recipient extracts it and runs Venda.exe or Venda.bat.
+The recipient extracts the whole zip and runs Venda.exe in the Venda folder.
+Venda.exe does not work without the _internal folder next to it.
 
-15.3 Build options
+The program has no console. Its messages are in venda.log, in the data
+directory.
+
+15.3 Build test and options
+
+Before making the archive, build.py starts the package with an empty data
+directory and checks that it answers, shows the frontend, and accepts the
+first sign-in. It also checks the parts that load only when used: PDF, receipts,
+printers, ID reading, QR codes, encryption, and the window. If something fails,
+the build stops.
+
+On Windows, the test also opens the real window and fails if the app does not
+appear in it within 60 seconds. The build log shows the messages of the app.
+
+To repeat the check of the parts on another computer:
+
+  Venda --check          (Windows: the result is in venda.log)
 
   python build.py --skip-frontend
       Reuse the existing frontend/dist build.
@@ -857,7 +975,7 @@ Distribute the zip. The recipient extracts it and runs Venda.exe or Venda.bat.
       Skip backend dependency installation.
 
   python build.py --no-package
-      Build the executable without creating an archive.
+      Build the app folder without creating an archive.
 
   python build.py --clean
       Remove build/ and dist/ before building.
@@ -869,9 +987,10 @@ Distribute the zip. The recipient extracts it and runs Venda.exe or Venda.bat.
 15.4 CI workflow
 
 The repository includes .github/workflows/build-desktop.yml. It builds Linux
-and Windows packages on GitHub Actions and uploads the archives as workflow
-artifacts. Run it manually with workflow_dispatch or trigger it with a tag
-matching v*.
+and Windows packages on GitHub Actions, tests them as described in 15.3, and
+uploads the archives as workflow artifacts. Run it manually with
+workflow_dispatch or trigger it with a tag matching v*. Downloading the
+artifacts requires a GitHub sign-in. GitHub puts each archive in another zip.
 
 
 ===============================================================================
@@ -886,10 +1005,15 @@ Node.js is missing or too old
   Install Node.js 18 or newer from nodejs.org or your package manager. Verify
   with node --version and npm --version.
 
+Venda 2 is used on the same computer
+  Venda 2 upgrades store_data.db to a layout this version cannot use. This
+  version then copies the data once to store_data_v1.db, in the same folder,
+  and continues with that file. From then on, the two versions do not share
+  sales, stock or users.
+
 Port already in use
-  Stop the process using port 3000 or 8000, or change the port in run.sh and
-  vite.config.ts. Remember to update the Vite proxy target if the backend port
-  changes.
+  Venda takes the next free port and prints the address to open. To choose the
+  ports, set STORE_API_PORT and STORE_WEB_PORT before ./run.sh.
 
 Frontend loads but API calls fail
   Confirm the backend is running on http://127.0.0.1:8000 and that the Vite
@@ -906,15 +1030,33 @@ Hardware barcode scanner does not add items
   scanner disabled setting is off. Test in a text field first.
 
 Receipt printer does not print
-  Check the printer type and device in Settings. For network printers use
-  host:port (default 9100). For USB use vid:pid in hexadecimal. For serial use
-  port:baud. For file use a device path such as /dev/usb/lp0. Verify the user
-  has permission to access the device.
+  In Settings, prefer "Installed printer" and choose the printer from the list,
+  then print a test page. With the other types, check the device. For network
+  printers use host:port (default 9100). For USB use vid:pid in hexadecimal.
+  For serial use port:baud. For file use a device path such as /dev/usb/lp0.
+  Verify the user has permission to access the device.
 
-Desktop window does not open on Linux
-  Install GTK 3 and WebKit2GTK, or set BROWSER=true to open the app in the
-  default browser. For Debian/Ubuntu, install the distribution packages for
-  python3-gi and gir1.2-webkit2-4.1.
+The Sales Terminal shows "System Not Configured"
+  Create a Manager 1 account in User Management (see section 7).
+
+The Windows app opens in the browser, not in its own window
+  Install or repair the Microsoft Edge WebView2 Runtime. Venda works in both
+  cases. venda.log in %APPDATA%\GeneralStoreIMS shows why the window failed.
+
+The Windows app shows a white window
+  After 30 seconds Venda opens in the browser and closes the window. If it does
+  not, the page has loaded but Windows does not draw it: open
+  http://127.0.0.1:8000 in a browser, and update the graphics driver and the
+  WebView2 Runtime. Packages built before 31 December 2026 stay white; replace
+  them.
+
+The Windows app does not start
+  Extract the whole zip first and keep the _internal folder next to Venda.exe.
+  Then read venda.log in %APPDATA%\GeneralStoreIMS.
+
+The Linux package reports that GLIBC_2.xx was not found
+  It was built on a more recent Linux. Use the package made by the CI workflow,
+  or build it on that computer.
 
 Database is locked
   Close duplicate backend processes and retry. Avoid running multiple backend
@@ -931,8 +1073,10 @@ Cannot build a Windows package on Linux
   Actions workflow.
 
 Forgot admin password
-  Use the create_admin.py utility or restore a database backup. Keep a secure
-  recovery plan for the main admin account.
+  A second admin can reset it in User Management. Otherwise, from the source
+  code on the same computer: python create_admin.py <new username> <password>
+  in venda/backend. Sign in with it, reset the password of admin, then delete
+  the extra account. The script cannot change an existing account.
 
 
 ===============================================================================
@@ -941,12 +1085,10 @@ Forgot admin password
 
 - The application is designed for a single local store and a local SQLite
   database. It is not a multi-store or multi-tenant SaaS platform.
-- Authentication is localStorage-based and does not use JWT or expiring server
-  sessions.
-- Backend authorization is not applied uniformly to every endpoint. Use the
-  app only on a trusted local machine or network.
-- There is no automated test suite, linter configuration, or application CI
-  pipeline in the repository.
+- There is no automated test suite or linter configuration. The desktop build
+  only tests that the package starts and is complete.
+- Starting at boot is provided for Linux with systemd only. On Windows, add a
+  shortcut to Venda.exe to the Startup folder.
 - Database schema changes are manual. There is no migration tool.
 - Moala does not support automatic QR payment links through the current API;
   the system falls back to the phone-number payment flow.
@@ -960,7 +1102,8 @@ Forgot admin password
 ===============================================================================
 
 - Back up the database and encryption.key before updating the application.
-- Pull the latest source, then rerun ./setup.sh to update dependencies.
+- After pulling the latest source, the next start updates the dependencies if
+  needed. An internet connection is required for that.
 - Rebuild the frontend after frontend changes: npm run build.
 - Rebuild the desktop package after backend, frontend, or dependency changes:
   python build.py.

@@ -5,6 +5,7 @@ import RefundModal, { RefundOrderItem } from "../components/RefundModal";
 import CreditProcessModal from "../components/CreditProcessModal";
 import ViewCreditsModal from "../components/ViewCreditsModal";
 import { printReceipt } from "../utils/receipt";
+import { formatDateTime, paymentLabel } from "../utils/locale";
 
 interface OrderItem extends RefundOrderItem {
   sku: string;
@@ -42,9 +43,9 @@ function OrderItemsModal({ order, onClose }: { order: Order; onClose: () => void
       await printReceipt({
         info: [
           [t("orders.reference"), order.invoice_number],
-          [t("orders.date"), new Date(order.timestamp).toLocaleString()],
+          [t("orders.date"), formatDateTime(order.timestamp)],
           [t("orders.cashier"), order.cashier_name],
-          [t("orders.payment"), order.payment_method],
+          [t("orders.payment"), paymentLabel(t, order.payment_method)],
         ],
         items: order.items.map((it) => {
           const bulk = it.is_bulk && (it.bulk_units ?? 0) > 0 && it.bulk_quantity;
@@ -75,14 +76,14 @@ function OrderItemsModal({ order, onClose }: { order: Order; onClose: () => void
               type="button"
               onClick={handlePrint}
               disabled={printing}
-              className="rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white px-4 py-2 text-sm font-semibold transition-colors"
+              className="rounded-xl bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white px-4 py-2 text-sm font-semibold transition-colors"
             >
               {printing ? t("orders.printing") : `🖨️ ${t("orders.print")}`}
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="rounded-full p-2 bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
+              className="rounded-full p-2 bg-slate-100 dark:bg-slate-800 text-slate-600 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
             >
               <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -93,27 +94,27 @@ function OrderItemsModal({ order, onClose }: { order: Order; onClose: () => void
 
         <div className="mb-4 grid grid-cols-2 gap-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-4 text-sm">
           <div>
-            <p className="text-xs text-slate-400">{t("orders.reference")}</p>
+            <p className="text-xs text-slate-600">{t("orders.reference")}</p>
             <p className="font-mono font-semibold text-slate-800 dark:text-white">{order.invoice_number}</p>
           </div>
           <div>
-            <p className="text-xs text-slate-400">{t("orders.payment")}</p>
-            <p className="font-semibold text-slate-800 dark:text-white">{order.payment_method}</p>
+            <p className="text-xs text-slate-600">{t("orders.payment")}</p>
+            <p className="font-semibold text-slate-800 dark:text-white">{paymentLabel(t, order.payment_method)}</p>
           </div>
           <div>
-            <p className="text-xs text-slate-400">{t("orders.cashier")}</p>
+            <p className="text-xs text-slate-600">{t("orders.cashier")}</p>
             <p className="font-semibold text-slate-800 dark:text-white">{order.cashier_name}</p>
           </div>
           <div>
-            <p className="text-xs text-slate-400">{t("orders.date")}</p>
-            <p className="font-semibold text-slate-800 dark:text-white">{new Date(order.timestamp).toLocaleString()}</p>
+            <p className="text-xs text-slate-600">{t("orders.date")}</p>
+            <p className="font-semibold text-slate-800 dark:text-white">{formatDateTime(order.timestamp)}</p>
           </div>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-sm">
             <thead>
-              <tr className="text-slate-400 dark:text-slate-500 border-b border-slate-200 dark:border-slate-800 uppercase font-semibold text-xs tracking-wider">
+              <tr className="text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800 uppercase font-semibold text-xs tracking-wider">
                 <th className="pb-3">{t("orders.skubarcode")}</th>
                 <th className="pb-3">{t("orders.productname")}</th>
                 <th className="pb-3 text-right">{t("orders.unitprice")}</th>
@@ -128,7 +129,7 @@ function OrderItemsModal({ order, onClose }: { order: Order; onClose: () => void
                   <td className="py-3 font-medium">
                     <span>{item.name}</span>
                     {item.is_bulk && (
-                      <span className="ml-1.5 rounded-md bg-sky-100 dark:bg-sky-950/50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-sky-600 dark:text-sky-400">
+                      <span className="ml-1.5 rounded-md bg-sky-100 dark:bg-sky-950/50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-sky-700 dark:text-sky-400">
                         {t("orders.bulk")}
                       </span>
                     )}
@@ -148,7 +149,7 @@ function OrderItemsModal({ order, onClose }: { order: Order; onClose: () => void
 
         <div className="mt-4 flex justify-end text-right">
           <div>
-            <div className="text-sm text-slate-500 dark:text-slate-400">
+            <div className="text-sm text-slate-600 dark:text-slate-300">
               {order.items.reduce((acc, it) => acc + it.quantity, 0)} {t("orders.itemcount")}
             </div>
             <div className="text-lg font-bold text-slate-800 dark:text-slate-100">{formatPrice(order.total_amount)}</div>
@@ -235,7 +236,7 @@ export default function OrdersPage() {
     <div className="space-y-6">
       <div className="rounded-3xl bg-white dark:bg-slate-900 p-6 shadow-sm border border-slate-200 dark:border-slate-800">
         <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("orders.title")}</h2>
-        <p className="mt-2 text-slate-500 dark:text-slate-400">{t("orders.subtitle")}</p>
+        <p className="mt-2 text-slate-600 dark:text-slate-300">{t("orders.subtitle")}</p>
       </div>
 
       <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
@@ -246,14 +247,14 @@ export default function OrdersPage() {
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             onKeyDown={handleSearchKeyDown}
-            className="w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all"
+            className="w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 text-slate-800 dark:text-slate-100 placeholder-slate-500 dark:placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent transition-all"
           />
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={() => setCreditProcessOpen(true)}
-            className="rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-semibold px-4 py-3 transition-colors"
+            className="rounded-2xl bg-sky-700 hover:bg-sky-800 text-white font-semibold px-4 py-3 transition-colors"
           >
             💳 {t("orders.creditprocess")}
           </button>
@@ -263,11 +264,11 @@ export default function OrdersPage() {
               setViewCreditsRefresh((k) => k + 1);
               setViewCreditsOpen(true);
             }}
-            className="rounded-2xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-medium px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            className="rounded-2xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
           >
             👁️ {t("orders.viewcredit")}
           </button>
-          <div className="text-sm text-slate-500 dark:text-slate-400 font-medium">
+          <div className="text-sm text-slate-600 dark:text-slate-300 font-medium">
             {t("orders.showing")} {filteredOrders.length} {filteredOrders.length !== 1 ? t("orders.orders") : t("orders.order")}
           </div>
         </div>
@@ -278,18 +279,18 @@ export default function OrdersPage() {
           <div className="h-10 w-10 animate-spin rounded-full border-4 border-slate-200 border-t-sky-500"></div>
         </div>
       ) : error ? (
-        <div className="rounded-2xl bg-red-50 dark:bg-red-950/20 p-6 text-red-500 dark:text-red-400 text-center border border-red-200 dark:border-red-950">
+        <div className="rounded-2xl bg-red-50 dark:bg-red-950/20 p-6 text-red-700 dark:text-red-400 text-center border border-red-200 dark:border-red-950">
           {t("orders.error")}: {error}
         </div>
       ) : filteredOrders.length === 0 ? (
         <div className="rounded-3xl bg-white dark:bg-slate-900 p-12 text-center border border-slate-200 dark:border-slate-800">
-          <p className="text-slate-500 dark:text-slate-400 text-lg font-medium">{t("orders.noorders")}</p>
+          <p className="text-slate-600 dark:text-slate-300 text-lg font-medium">{t("orders.noorders")}</p>
         </div>
       ) : (
         <div className="space-y-4">
           {filteredOrders.map((order, idx) => {
             const isExpanded = expandedOrderId === order.id;
-            const dateStr = new Date(order.timestamp).toLocaleString();
+            const dateStr = formatDateTime(order.timestamp);
             
             return (
               <div
@@ -310,11 +311,11 @@ export default function OrdersPage() {
                       <span className="text-lg font-semibold text-slate-800 dark:text-slate-100">
                         {order.invoice_number}
                       </span>
-                      <span className="rounded-full bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 text-xs font-semibold px-3 py-1">
-                        {order.payment_method}
+                      <span className="rounded-full bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-400 text-xs font-semibold px-3 py-1">
+                        {paymentLabel(t, order.payment_method)}
                       </span>
                     </div>
-                    <div className="text-sm text-slate-500 dark:text-slate-400 flex flex-wrap gap-x-4">
+                    <div className="text-sm text-slate-600 dark:text-slate-300 flex flex-wrap gap-x-4">
                       <span>🕒 {dateStr}</span>
                       <span>👤 {t("orders.cashier")}: {order.cashier_name} (ID: {order.cashier_id})</span>
                     </div>
@@ -324,7 +325,7 @@ export default function OrdersPage() {
                       <div className="text-xl font-bold text-slate-800 dark:text-slate-100">
                         {formatPrice(order.total_amount)}
                       </div>
-                      <div className="text-xs text-slate-400 dark:text-slate-500">
+                      <div className="text-xs text-slate-600 dark:text-slate-300">
                         {order.items.reduce((acc, it) => acc + it.quantity, 0)} {t("orders.itemcount")}
                       </div>
                     </div>
@@ -334,13 +335,13 @@ export default function OrdersPage() {
                         e.stopPropagation();
                         setPrintOrder(order);
                       }}
-                      className="rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold px-3 py-2 transition-colors"
+                      className="rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold px-3 py-2 transition-colors"
                     >
                       {t("orders.viewprint")}
                     </button>
                     <button
                       type="button"
-                      className="rounded-full p-2 bg-slate-50 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
+                      className="rounded-full p-2 bg-slate-50 dark:bg-slate-800 text-slate-600 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
                     >
                       <svg
                         className={`h-5 w-5 transform transition-transform duration-200 ${
@@ -361,7 +362,7 @@ export default function OrdersPage() {
                     <div className="overflow-x-auto">
                       <table className="w-full text-left border-collapse text-sm">
                         <thead>
-                          <tr className="text-slate-400 dark:text-slate-500 border-b border-slate-200 dark:border-slate-800 uppercase font-semibold text-xs tracking-wider">
+                          <tr className="text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800 uppercase font-semibold text-xs tracking-wider">
                             <th className="pb-3">{t("orders.skubarcode")}</th>
                             <th className="pb-3">{t("orders.productname")}</th>
                             <th className="pb-3">{t("orders.description")}</th>
@@ -380,14 +381,14 @@ export default function OrdersPage() {
                                 <div className="flex items-center gap-2">
                                   <span>{item.name}</span>
                                   {item.is_bulk && (
-                                    <span className="shrink-0 rounded-md bg-sky-100 dark:bg-sky-950/50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-sky-600 dark:text-sky-400">
+                                    <span className="shrink-0 rounded-md bg-sky-100 dark:bg-sky-950/50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-sky-700 dark:text-sky-400">
                                       {t("orders.bulk")}
                                     </span>
                                   )}
                                 </div>
                               </td>
-                              <td className="py-4 text-xs text-slate-500 dark:text-slate-400 max-w-[200px] truncate">{item.description || "—"}</td>
-                              <td className="py-4 text-slate-500 dark:text-slate-400">{item.category}</td>
+                              <td className="py-4 text-xs text-slate-600 dark:text-slate-300 max-w-[200px] truncate">{item.description || "—"}</td>
+                              <td className="py-4 text-slate-600 dark:text-slate-300">{item.category}</td>
                               <td className="py-4 text-right">
                                 {item.is_bulk && item.bulk_quantity
                                   ? formatPrice(item.unit_price * item.bulk_quantity)
@@ -407,14 +408,14 @@ export default function OrdersPage() {
                                   item.refundable &&
                                   item.sale_item_id != null && (
                                     item.is_refunded ? (
-                                      <span className="rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 text-xs font-semibold px-3 py-1.5 cursor-not-allowed">
+                                      <span className="rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold px-3 py-1.5 cursor-not-allowed">
                                         {t("orders.refunded")}
                                       </span>
                                     ) : (
                                       <button
                                         type="button"
                                         onClick={() => setRefundItem({ orderId: order.id, item })}
-                                        className="rounded-full bg-red-50 dark:bg-red-950/40 text-red-500 dark:text-red-400 text-xs font-semibold px-3 py-1.5 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors"
+                                        className="rounded-full bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 text-xs font-semibold px-3 py-1.5 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors"
                                       >
                                         {t("orders.refund")}
                                       </button>

@@ -3,17 +3,21 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: light;
   --color-primary: #0F172A;
+  --color-on-primary: #FFFFFF;
   --color-bg: #F8FAFC;
   --color-sidebar: #FFFFFF;
   --color-card: #FFFFFF;
   --color-text: #0F172A;
-  --color-text-muted: #64748B;
+  --color-text-muted: #475569;
   --color-border: #E2E8F0;
 }
 
 html.dark {
+  color-scheme: dark;
   --color-primary: #38BDF8;
+  --color-on-primary: #0B0F19;
   --color-bg: #0B0F19;
   --color-sidebar: #1E293B;
   --color-card: #111827;
@@ -57,52 +61,55 @@ body {
   color: var(--color-text);
 }
 
-/* Apply dark mode to common elements */
-.dark {
-  color-scheme: dark;
-}
+/* Dark colours for elements that have no dark: class of their own. In this
+   layer, a dark: class on the element wins. */
+@layer components {
+  .dark input,
+  .dark textarea,
+  .dark select {
+    background-color: var(--color-card);
+    color: var(--color-text);
+    border-color: var(--color-border);
+  }
 
-.dark input,
-.dark textarea,
-.dark select {
-  background-color: var(--color-card);
-  color: var(--color-text);
-  border-color: var(--color-border);
-}
+  .dark input::placeholder,
+  .dark textarea::placeholder {
+    color: #94A3B8;
+  }
 
-.dark input::placeholder,
-.dark textarea::placeholder {
-  color: var(--color-text-muted);
-}
+  .dark button {
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
 
-.dark button {
-  transition: background-color 0.2s ease, color 0.2s ease;
-}
+  .dark .bg-white {
+    background-color: var(--color-card);
+  }
 
-.dark .bg-white {
-  background-color: var(--color-card);
-}
+  .dark .text-slate-900,
+  .dark .text-slate-800 {
+    color: var(--color-text);
+  }
 
-.dark .text-slate-900 {
-  color: var(--color-text);
-}
+  .dark .text-slate-700,
+  .dark .text-slate-600,
+  .dark .text-slate-500 {
+    color: var(--color-text-muted);
+  }
 
-.dark .text-slate-600 {
-  color: var(--color-text-muted);
-}
+  .dark .border-slate-200,
+  .dark .border-slate-300 {
+    border-color: var(--color-border);
+  }
 
-.dark .border-slate-200 {
-  border-color: var(--color-border);
-}
+  .dark .hover\:bg-slate-50:hover {
+    background-color: rgba(255, 255, 255, 0.05);
+  }
 
-.dark .hover\:bg-slate-50:hover {
-  background-color: rgba(255, 255, 255, 0.05);
-}
+  .dark .bg-slate-50 {
+    background-color: rgba(255, 255, 255, 0.05);
+  }
 
-.dark .bg-slate-50 {
-  background-color: rgba(255, 255, 255, 0.05);
-}
-
-.dark .bg-slate-100 {
-  background-color: rgba(255, 255, 255, 0.1);
+  .dark .bg-slate-100 {
+    background-color: rgba(255, 255, 255, 0.1);
+  }
 }

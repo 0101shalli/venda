@@ -95,7 +95,7 @@ export default function BarcodeModal({ isOpen, product, onClose }: BarcodeModalP
           <button
             onClick={onClose}
             type="button"
-            className="text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
+            className="text-slate-600 dark:text-slate-300 hover:text-slate-700 dark:hover:text-slate-300"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -105,7 +105,7 @@ export default function BarcodeModal({ isOpen, product, onClose }: BarcodeModalP
 
         {/* Barcode Preview (Always white card style for hardware compatibility scanner contrast) */}
         <div className="bg-white rounded-xl border border-slate-200 dark:border-slate-800 p-8 mb-6 text-center shadow-inner">
-          <div className="text-slate-400 text-xs font-semibold uppercase tracking-wide mb-2">
+          <div className="text-slate-600 text-xs font-semibold uppercase tracking-wide mb-2">
             {product.category}
           </div>
           <div className="text-lg font-bold text-slate-900 mb-4">
@@ -114,10 +114,10 @@ export default function BarcodeModal({ isOpen, product, onClose }: BarcodeModalP
           <div className="flex justify-center my-4 p-2 bg-white">
             <svg ref={barcodeRef} className="mx-auto" />
           </div>
-          <div className="text-sm font-mono text-slate-600 mb-2">
+          <div className="text-sm font-mono text-slate-700 mb-2">
             {product.barcode}
           </div>
-          <div className="text-2xl font-black text-sky-600">
+          <div className="text-2xl font-black text-sky-700 dark:text-sky-400">
             {formatPrice(product.selling_price)}
           </div>
         </div>
@@ -134,7 +134,7 @@ export default function BarcodeModal({ isOpen, product, onClose }: BarcodeModalP
           />
         </label>
         {notice && (
-          <p role="status" className={`mb-4 text-sm font-medium ${notice.ok ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+          <p role="status" className={`mb-4 text-sm font-medium ${notice.ok ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}>
             {notice.text}
           </p>
         )}
@@ -144,7 +144,7 @@ export default function BarcodeModal({ isOpen, product, onClose }: BarcodeModalP
           <button
             onClick={handlePrint}
             disabled={printing}
-            className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-indigo-600 dark:bg-sky-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 dark:hover:bg-sky-600 active:scale-95 transition-transform"
+            className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-indigo-600 dark:bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 dark:hover:bg-sky-800 active:scale-95 transition-transform"
           >
             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4" />

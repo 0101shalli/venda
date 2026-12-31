@@ -353,7 +353,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
           <button
             onClick={onClose}
             type="button"
-            className="text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
+            className="text-slate-600 dark:text-slate-300 hover:text-slate-700 dark:hover:text-slate-300"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -365,7 +365,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
         <form onSubmit={handleSubmit} noValidate className="space-y-6 px-6 py-4">
           {/* Primary Details */}
           <div>
-            <h3 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">{t("product.primaryDetails")}</h3>
+            <h3 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300">{t("product.primaryDetails")}</h3>
             <div className="space-y-4">
               <div>
                 <label htmlFor="barcode" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
@@ -401,7 +401,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                     <button
                       type="button"
                       onClick={() => setFormData({ ...formData, barcode: generateBarcode() })}
-                      className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 transition-all hover:bg-slate-50 active:scale-95 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700"
+                      className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-all hover:bg-slate-50 active:scale-95 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
                       title={t("product.generateNewBarcode")}
                     >
                       <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -410,8 +410,8 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                     </button>
                   )}
                 </div>
-                {errors.barcode && <p className="mt-1 text-xs text-red-500 dark:text-red-400">{errors.barcode}</p>}
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {errors.barcode && <p className="mt-1 text-xs text-red-700 dark:text-red-400">{errors.barcode}</p>}
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
                   {scanFlash
                     ? t("product.scannedSuccess")
                     : isEditMode
@@ -435,7 +435,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
 
               <div>
                 <label htmlFor="name" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
-                  {t("product.productName")} <span className="text-red-500">*</span>
+                  {t("product.productName")} <span className="text-red-700 dark:text-red-400">*</span>
                 </label>
                 <input
                   id="name"
@@ -447,7 +447,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                   } bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:border-indigo-500 dark:focus:border-sky-400 focus:ring-1 focus:ring-indigo-500 dark:focus:ring-sky-900`}
                   placeholder={t("product.productNamePlaceholder")}
                 />
-                {errors.name && <p className="mt-1 text-xs text-red-500 dark:text-red-400">{errors.name}</p>}
+                {errors.name && <p className="mt-1 text-xs text-red-700 dark:text-red-400">{errors.name}</p>}
               </div>
 
               <div>
@@ -486,7 +486,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
 
           {/* Inventory Rules */}
           <div>
-            <h3 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">{t("product.inventoryRules")}</h3>
+            <h3 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300">{t("product.inventoryRules")}</h3>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label htmlFor="current_stock" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
@@ -500,7 +500,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                   className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:border-indigo-500 dark:focus:border-sky-400 focus:ring-1 focus:ring-indigo-500 dark:focus:ring-sky-900"
                   min="0"
                 />
-                {errors.current_stock && <p className="mt-1 text-xs text-red-500 dark:text-red-400">{errors.current_stock}</p>}
+                {errors.current_stock && <p className="mt-1 text-xs text-red-700 dark:text-red-400">{errors.current_stock}</p>}
               </div>
 
               <div>
@@ -515,8 +515,8 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                   className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:border-indigo-500 dark:focus:border-sky-400 focus:ring-1 focus:ring-indigo-500 dark:focus:ring-sky-900"
                   min="0"
                 />
-                {errors.min_stock_level && <p className="mt-1 text-xs text-red-500 dark:text-red-400">{errors.min_stock_level}</p>}
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t("product.minstockhint")}</p>
+                {errors.min_stock_level && <p className="mt-1 text-xs text-red-700 dark:text-red-400">{errors.min_stock_level}</p>}
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{t("product.minstockhint")}</p>
               </div>
 
               <div>
@@ -531,20 +531,20 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                   className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:border-indigo-500 dark:focus:border-sky-400 focus:ring-1 focus:ring-indigo-500 dark:focus:ring-sky-900"
                   min="0"
                 />
-                {errors.reorder_point && <p className="mt-1 text-xs text-red-500 dark:text-red-400">{errors.reorder_point}</p>}
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t("product.reorderhint")}</p>
+                {errors.reorder_point && <p className="mt-1 text-xs text-red-700 dark:text-red-400">{errors.reorder_point}</p>}
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{t("product.reorderhint")}</p>
               </div>
             </div>
           </div>
 
           {/* Batch Tracking */}
           <div>
-            <h3 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">{t("product.batchTracking")}</h3>
+            <h3 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300">{t("product.batchTracking")}</h3>
             <div className="space-y-4">
               <div className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3">
                 <div>
                   <p className="text-sm font-medium text-slate-700 dark:text-slate-300">{t("product.batchTracking")}</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
                     {formData.is_batch_tracked
                       ? t("product.trackedByBatches")
                       : t("product.trackByBatchesHint")}
@@ -555,8 +555,8 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                   onClick={() => handleToggleBatchTracking(!formData.is_batch_tracked)}
                   className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all active:scale-95 ${
                     formData.is_batch_tracked
-                      ? "bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50"
-                      : "bg-indigo-600 text-white hover:bg-indigo-700 dark:bg-sky-500 dark:hover:bg-sky-600"
+                      ? "bg-red-50 text-red-700 hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50"
+                      : "bg-indigo-600 text-white hover:bg-indigo-700 dark:bg-sky-700 dark:hover:bg-sky-800"
                   }`}
                 >
                   {formData.is_batch_tracked ? t("product.disableBatchTracking") : t("product.enableBatchTracking")}
@@ -581,7 +581,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                       <button
                         type="button"
                         onClick={generateBatchNumber}
-                        className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 active:scale-95 transition-transform"
+                        className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 active:scale-95 transition-transform"
                         title={t("product.generateNewBatchNumber")}
                       >
                         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -589,7 +589,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                         </svg>
                       </button>
                     </div>
-                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
                       {t("product.batchNumberHint")}
                     </p>
                   </div>
@@ -618,21 +618,21 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                       onChange={(e) => setFormData({ ...formData, expiry_date: e.target.value })}
                       className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-indigo-500 dark:focus:border-sky-400 focus:ring-1 focus:ring-indigo-500 dark:focus:ring-sky-900"
                     />
-                {errors.expiry_date && <p className="mt-1 text-xs text-red-500 dark:text-red-400">{errors.expiry_date}</p>}
+                {errors.expiry_date && <p className="mt-1 text-xs text-red-700 dark:text-red-400">{errors.expiry_date}</p>}
                   </div>
 
                   <div className="col-span-2 flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3">
-                    <span className="text-sm font-medium text-slate-600 dark:text-slate-400">{t("product.currentState")}:</span>
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{t("product.currentState")}:</span>
                     {formData.state === "expired" || formData.state === "soon_expired" ? (
                       <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
                         formData.state === "expired"
-                          ? "bg-red-100 text-red-700"
-                          : "bg-orange-100 text-orange-700"
+                          ? "bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-400"
+                          : "bg-orange-100 dark:bg-orange-950/40 text-orange-700 dark:text-orange-400"
                       }`}>
                         {formData.state === "expired" ? t("product.expired") : t("product.soonExpired")}
                       </span>
                     ) : (
-                      <span className="text-xs text-slate-500 dark:text-slate-400">{t("product.noExpiryState")}</span>
+                      <span className="text-xs text-slate-600 dark:text-slate-300">{t("product.noExpiryState")}</span>
                     )}
                   </div>
                 </div>
@@ -642,11 +642,11 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
 
           {/* Financials */}
           <div>
-            <h3 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">{t("product.financials")}</h3>
+            <h3 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300">{t("product.financials")}</h3>
             <div className="grid grid-cols-3 gap-4">
               <div>
                 <label htmlFor="cost_price" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
-                  {t("product.costPrice")} ({currencySymbol}) <span className="text-red-500">*</span>
+                  {t("product.costPrice")} ({currencySymbol}) <span className="text-red-700 dark:text-red-400">*</span>
                 </label>
                 <input
                   id="cost_price"
@@ -659,7 +659,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                   } bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:border-indigo-500 dark:focus:border-sky-400 focus:ring-1 focus:ring-indigo-500 dark:focus:ring-sky-900`}
                   min="0"
                 />
-                {errors.cost_price && <p className="mt-1 text-xs text-red-500 dark:text-red-400">{errors.cost_price}</p>}
+                {errors.cost_price && <p className="mt-1 text-xs text-red-700 dark:text-red-400">{errors.cost_price}</p>}
               </div>
 
               <div>
@@ -674,14 +674,14 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                   onChange={(e) => handleProfitPercentageChange(parseFloat(e.target.value) || 0)}
                   className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:border-indigo-500 dark:focus:border-sky-400 focus:ring-1 focus:ring-indigo-500 dark:focus:ring-sky-900"
                 />
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
                   {t("product.profitperunit")}: {formatPrice(formData.selling_price - formData.cost_price)}
                 </p>
               </div>
 
               <div>
                 <label htmlFor="selling_price" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
-                  {t("product.sellingPrice")} ({currencySymbol}) <span className="text-red-500">*</span>
+                  {t("product.sellingPrice")} ({currencySymbol}) <span className="text-red-700 dark:text-red-400">*</span>
                 </label>
                 <input
                   id="selling_price"
@@ -704,7 +704,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                   } bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:border-indigo-500 dark:focus:border-sky-400 focus:ring-1 focus:ring-indigo-500 dark:focus:ring-sky-900`}
                   min="0"
                 />
-                {errors.selling_price && <p className="mt-1 text-xs text-red-500 dark:text-red-400">{errors.selling_price}</p>}
+                {errors.selling_price && <p className="mt-1 text-xs text-red-700 dark:text-red-400">{errors.selling_price}</p>}
               </div>
             </div>
           </div>
@@ -712,12 +712,12 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
           {/* Bargain */}
           {systemBargainEnabled && (
             <div>
-              <h3 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">{t("product.bargain")}</h3>
+              <h3 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300">{t("product.bargain")}</h3>
               <div className="space-y-4">
                 <div className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3">
                   <div>
                     <p className="text-sm font-medium text-slate-700 dark:text-slate-300">{t("product.enableBargainForProduct")}</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
                       {formData.bargain_enabled
                         ? t("product.bargainEnabledHint")
                         : t("product.bargainDisabledHint")}
@@ -728,8 +728,8 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                     onClick={() => setFormData({ ...formData, bargain_enabled: !formData.bargain_enabled })}
                     className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all active:scale-95 ${
                       formData.bargain_enabled
-                        ? "bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50"
-                        : "bg-indigo-600 text-white hover:bg-indigo-700 dark:bg-sky-500 dark:hover:bg-sky-600"
+                        ? "bg-red-50 text-red-700 hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50"
+                        : "bg-indigo-600 text-white hover:bg-indigo-700 dark:bg-sky-700 dark:hover:bg-sky-800"
                     }`}
                   >
                     {formData.bargain_enabled ? t("product.disableBargain") : t("product.enableBargain")}
@@ -795,11 +795,11 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                         placeholder={t("product.minPricePlaceholder")}
                       />
                       {(minPriceError || errors.min_selling_price) && (
-                        <p className="mt-1 text-xs text-red-500 dark:text-red-400">
+                        <p className="mt-1 text-xs text-red-700 dark:text-red-400">
                           {minPriceError || errors.min_selling_price}
                         </p>
                       )}
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
                         {t("product.minPriceHint1")} ({formatPrice(formData.cost_price)}). {t("product.minPriceHint2")} ({formatPrice(formData.selling_price)}).
                       </p>
                     </div>
@@ -820,9 +820,9 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                         placeholder={t("product.bargainStepPlaceholder")}
                       />
                       {errors.bargain_steps && (
-                        <p className="mt-1 text-xs text-red-500 dark:text-red-400">{errors.bargain_steps}</p>
+                        <p className="mt-1 text-xs text-red-700 dark:text-red-400">{errors.bargain_steps}</p>
                       )}
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
                         {t("product.bargainStepsHint")} ({t("product.bargainMaxHint")} {formatPrice(Math.max(0, formData.selling_price - formData.cost_price))}).
                       </p>
                     </div>
@@ -835,12 +835,12 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
           {/* Refund / Store Credit */}
           {systemRefundEnabled && (
             <div>
-              <h3 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">{t("product.refundStoreCredit")}</h3>
+              <h3 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300">{t("product.refundStoreCredit")}</h3>
               <div className="space-y-4">
                 <div className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3">
                   <div>
                     <p className="text-sm font-medium text-slate-700 dark:text-slate-300">{t("product.refundable")}</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
                       {formData.refundable
                         ? t("product.refundableEnabledHint")
                         : t("product.refundableDisabledHint")}
@@ -851,8 +851,8 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                     onClick={() => setFormData({ ...formData, refundable: !formData.refundable })}
                     className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all active:scale-95 ${
                       formData.refundable
-                        ? "bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50"
-                        : "bg-indigo-600 text-white hover:bg-indigo-700 dark:bg-sky-500 dark:hover:bg-sky-600"
+                        ? "bg-red-50 text-red-700 hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50"
+                        : "bg-indigo-600 text-white hover:bg-indigo-700 dark:bg-sky-700 dark:hover:bg-sky-800"
                     }`}
                   >
                     {formData.refundable ? t("product.disableRefunds") : t("product.enableRefunds")}
@@ -880,7 +880,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                         }
                         className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-indigo-500 dark:focus:border-sky-400 focus:ring-1 focus:ring-indigo-500 dark:focus:ring-sky-900"
                       />
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
                         {t("product.creditDiscountHint")}
                       </p>
                     </div>
@@ -901,7 +901,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                         }
                         className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-indigo-500 dark:focus:border-sky-400 focus:ring-1 focus:ring-indigo-500 dark:focus:ring-sky-900"
                       />
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
                         {t("product.creditDurationHint")}
                       </p>
                     </div>
@@ -913,12 +913,12 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
 
           {/* Bulk Price */}
           <div>
-            <h3 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">{t("product.bulkPrice")}</h3>
+            <h3 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300">{t("product.bulkPrice")}</h3>
             <div className="space-y-4">
               <div className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3">
                 <div>
                   <p className="text-sm font-medium text-slate-700 dark:text-slate-300">{t("product.bulkPricing")}</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
                     {formData.bulk_enabled
                       ? t("product.bulkEnabledHint")
                       : t("product.bulkDisabledHint")}
@@ -929,8 +929,8 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                   onClick={() => setFormData({ ...formData, bulk_enabled: !formData.bulk_enabled })}
                   className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all active:scale-95 ${
                     formData.bulk_enabled
-                      ? "bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50"
-                      : "bg-indigo-600 text-white hover:bg-indigo-700 dark:bg-sky-500 dark:hover:bg-sky-600"
+                      ? "bg-red-50 text-red-700 hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50"
+                      : "bg-indigo-600 text-white hover:bg-indigo-700 dark:bg-sky-700 dark:hover:bg-sky-800"
                   }`}
                 >
                   {formData.bulk_enabled ? t("product.disableBulkPrice") : t("product.enableBulkPrice")}
@@ -956,7 +956,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                       }
                       className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-indigo-500 dark:focus:border-sky-400 focus:ring-1 focus:ring-indigo-500 dark:focus:ring-sky-900"
                     />
-                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
                       {t("product.bulkQuantityHint")}
                     </p>
                   </div>
@@ -978,8 +978,8 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                       }
                       className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-indigo-500 dark:focus:border-sky-400 focus:ring-1 focus:ring-indigo-500 dark:focus:ring-sky-900"
                     />
-                {errors.bulk_price && <p className="mt-1 text-xs text-red-500 dark:text-red-400">{errors.bulk_price}</p>}
-                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {errors.bulk_price && <p className="mt-1 text-xs text-red-700 dark:text-red-400">{errors.bulk_price}</p>}
+                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
                       {t("product.bulkPriceHint")}
                     </p>
                   </div>
@@ -990,7 +990,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
 
           {/* Logistics */}
           <div>
-            <h3 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">{t("product.logistics")}</h3>
+            <h3 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300">{t("product.logistics")}</h3>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label htmlFor="supplier" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
@@ -1018,7 +1018,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                   className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:border-indigo-500 dark:focus:border-sky-400 focus:ring-1 focus:ring-indigo-500 dark:focus:ring-sky-900"
                   placeholder="supplier@example.com"
                 />
-                {errors.supplier_email && <p className="mt-1 text-xs text-red-500 dark:text-red-400">{errors.supplier_email}</p>}
+                {errors.supplier_email && <p className="mt-1 text-xs text-red-700 dark:text-red-400">{errors.supplier_email}</p>}
               </div>
 
               <div>
@@ -1033,7 +1033,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
                   className="mt-1 block w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:border-indigo-500 dark:focus:border-sky-400 focus:ring-1 focus:ring-indigo-500 dark:focus:ring-sky-900"
                   placeholder="+1 234 567 890"
                 />
-                {errors.supplier_phone && <p className="mt-1 text-xs text-red-500 dark:text-red-400">{errors.supplier_phone}</p>}
+                {errors.supplier_phone && <p className="mt-1 text-xs text-red-700 dark:text-red-400">{errors.supplier_phone}</p>}
               </div>
 
               <div>
@@ -1064,7 +1064,7 @@ export default function ProductModal({ isOpen, isEditMode, product, onClose, onS
             </button>
             <button
               type="submit"
-              className="rounded-lg bg-indigo-600 dark:bg-sky-500 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 dark:hover:bg-sky-600 active:scale-95 transition-transform disabled:opacity-50"
+              className="rounded-lg bg-indigo-600 dark:bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 dark:hover:bg-sky-800 active:scale-95 transition-transform disabled:opacity-50"
               disabled={isSaving}
             >
               {isSaving ? t("product.saving") : isEditMode ? t("product.updateProduct") : t("product.addProduct")}

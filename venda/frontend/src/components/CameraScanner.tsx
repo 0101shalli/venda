@@ -1500,7 +1500,7 @@ export default function CameraScanner({
           </div>
           <button
             onClick={() => { stopEverything(); onClose(); }}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-300"
+            className="rounded-lg p-1 text-slate-600 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-300"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -1522,7 +1522,7 @@ export default function CameraScanner({
             />
 
             {detected && (
-              <div className="absolute inset-x-4 top-1/2 z-10 -translate-y-1/2 rounded-xl bg-emerald-500 px-4 py-3 text-center text-sm font-bold text-white shadow-lg">
+              <div className="absolute inset-x-4 top-1/2 z-10 -translate-y-1/2 rounded-xl bg-emerald-700 px-4 py-3 text-center text-sm font-bold text-white shadow-lg">
                 <svg className="mx-auto mb-1 h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                 </svg>
@@ -1542,11 +1542,11 @@ export default function CameraScanner({
         {error && (
           <div className="mx-4 mt-3 rounded-xl bg-rose-50 px-3 py-2.5 dark:bg-rose-900/20">
             <div className="flex items-start gap-2">
-              <svg className="mt-0.5 h-4 w-4 flex-shrink-0 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <svg className="mt-0.5 h-4 w-4 flex-shrink-0 text-rose-700 dark:text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
               <div>
-                <p className="text-xs text-rose-600 dark:text-rose-400">{error}</p>
+                <p className="text-xs text-rose-700 dark:text-rose-400">{error}</p>
                 <button
                   onClick={() => {
                     setError(null);
@@ -1563,7 +1563,7 @@ export default function CameraScanner({
 
         {cameras.length > 1 && !error && (
           <div className="px-4 pt-2">
-            <label className="mb-1 block text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            <label className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-slate-300">
               {t("scanner.camera")}
             </label>
             <select
@@ -1579,13 +1579,13 @@ export default function CameraScanner({
         )}
 
         <div className="px-4 pb-4 pt-3">
-          <p className="text-center text-[11px] text-slate-400 dark:text-slate-500">
+          <p className="text-center text-[11px] text-slate-600 dark:text-slate-300">
             {t("scanner.aimHint")}
           </p>
           {multiScan && (
             <button
               onClick={() => { stopEverything(); onClose(); }}
-              className="mt-2 w-full rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 dark:bg-sky-500 dark:hover:bg-sky-600"
+              className="mt-2 w-full rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 dark:bg-sky-700 dark:hover:bg-sky-800"
             >
               {t("scanner.done")}
             </button>

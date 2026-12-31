@@ -41,16 +41,13 @@ pyz = PYZ(a.pure)
 exe = EXE(
     pyz,
     a.scripts,
-    a.binaries,
-    a.datas,
-    [],
+    exclude_binaries=True,
     name="Venda",
+    icon=str(ROOT / "venda.ico") if IS_WINDOWS else None,
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
     upx=False,
-    upx_exclude=[],
-    runtime_tmpdir=None,
     console=not IS_WINDOWS,
     disable_windowed_traceback=False,
     argv_emulation=False,
@@ -58,3 +55,8 @@ exe = EXE(
     codesign_identity=None,
     entitlements_file=None,
 )
+
+# A folder, not a single file: a single file unpacks itself into the temporary
+# folder at each start, and both systems delete old files from there, which
+# would break an app left running for days. It also starts faster.
+coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="Venda")

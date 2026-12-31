@@ -18,10 +18,10 @@ const STATUS_LABEL: Record<StoreCredit["status"], string> = {
 };
 
 const STATUS_STYLE: Record<StoreCredit["status"], string> = {
-  unclaimed: "bg-emerald-100 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400",
-  unavailable: "bg-red-100 dark:bg-red-950/40 text-red-600 dark:text-red-400",
-  claimed: "bg-sky-100 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400",
-  cancelled: "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 line-through",
+  unclaimed: "bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400",
+  unavailable: "bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-400",
+  claimed: "bg-sky-100 dark:bg-sky-950/40 text-sky-700 dark:text-sky-400",
+  cancelled: "bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 line-through",
 };
 
 export default function ViewCreditsModal({ refreshKey, onClose }: Props) {
@@ -95,7 +95,7 @@ export default function ViewCreditsModal({ refreshKey, onClose }: Props) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full p-2 bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
+            className="rounded-full p-2 bg-slate-100 dark:bg-slate-800 text-slate-600 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -105,20 +105,20 @@ export default function ViewCreditsModal({ refreshKey, onClose }: Props) {
 
         <div className="grid grid-cols-4 gap-3 mb-4">
           <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900 p-3 text-center">
-            <div className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">{t("viewcredits.status.unclaimed")}</div>
+            <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">{t("viewcredits.status.unclaimed")}</div>
             <div className="text-lg font-bold text-emerald-700 dark:text-emerald-300">{formatPrice(summary.unclaimed)}</div>
           </div>
           <div className="rounded-2xl bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900 p-3 text-center">
-            <div className="text-xs font-semibold text-red-600 dark:text-red-400 uppercase tracking-wider">{t("viewcredits.status.unavailable")}</div>
+            <div className="text-xs font-semibold text-red-700 dark:text-red-400 uppercase tracking-wider">{t("viewcredits.status.unavailable")}</div>
             <div className="text-lg font-bold text-red-700 dark:text-red-300">{formatPrice(summary.unavailable)}</div>
           </div>
           <div className="rounded-2xl bg-sky-50 dark:bg-sky-950/20 border border-sky-200 dark:border-sky-900 p-3 text-center">
-            <div className="text-xs font-semibold text-sky-600 dark:text-sky-400 uppercase tracking-wider">{t("viewcredits.status.claimed")}</div>
+            <div className="text-xs font-semibold text-sky-700 dark:text-sky-400 uppercase tracking-wider">{t("viewcredits.status.claimed")}</div>
             <div className="text-lg font-bold text-sky-700 dark:text-sky-300">{formatPrice(summary.claimed)}</div>
           </div>
           <div className="rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 text-center">
-            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{t("viewcredits.status.cancelled")}</div>
-            <div className="text-lg font-bold text-slate-600 dark:text-slate-300 line-through">{formatPrice(summary.cancelled)}</div>
+            <div className="text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">{t("viewcredits.status.cancelled")}</div>
+            <div className="text-lg font-bold text-slate-700 dark:text-slate-300 line-through">{formatPrice(summary.cancelled)}</div>
           </div>
         </div>
 
@@ -139,7 +139,7 @@ export default function ViewCreditsModal({ refreshKey, onClose }: Props) {
         </div>
 
         {cancelError && (
-          <div className="mb-3 rounded-xl bg-red-50 dark:bg-red-950/20 p-3 text-sm text-red-600 dark:text-red-400 border border-red-200 dark:border-red-950">
+          <div className="mb-3 rounded-xl bg-red-50 dark:bg-red-950/20 p-3 text-sm text-red-700 dark:text-red-400 border border-red-200 dark:border-red-950">
             {cancelError}
           </div>
         )}
@@ -147,8 +147,8 @@ export default function ViewCreditsModal({ refreshKey, onClose }: Props) {
         {printNotice && (
           <div role="status" className={`mb-3 rounded-xl p-3 text-sm border ${
             printNotice.success
-              ? "bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-950"
-              : "bg-red-50 dark:bg-red-950/20 text-red-600 dark:text-red-400 border-red-200 dark:border-red-950"
+              ? "bg-emerald-50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-950"
+              : "bg-red-50 dark:bg-red-950/20 text-red-700 dark:text-red-400 border-red-200 dark:border-red-950"
           }`}>
             {printNotice.message}
           </div>
@@ -159,11 +159,11 @@ export default function ViewCreditsModal({ refreshKey, onClose }: Props) {
             <div className="h-10 w-10 animate-spin rounded-full border-4 border-slate-200 border-t-sky-500"></div>
           </div>
         ) : error ? (
-          <div className="rounded-2xl bg-red-50 dark:bg-red-950/20 p-6 text-red-500 dark:text-red-400 text-center border border-red-200 dark:border-red-950">
+          <div className="rounded-2xl bg-red-50 dark:bg-red-950/20 p-6 text-red-700 dark:text-red-400 text-center border border-red-200 dark:border-red-950">
             {t("common.error")}: {error}
           </div>
         ) : filtered.length === 0 ? (
-          <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-10 text-center text-slate-500 dark:text-slate-400">
+          <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-10 text-center text-slate-600 dark:text-slate-300">
             {t("viewcredits.noCredits")}
           </div>
         ) : (
@@ -184,14 +184,14 @@ export default function ViewCreditsModal({ refreshKey, onClose }: Props) {
                 >
                   <div className={`flex-1 min-w-0 ${c.status === "cancelled" ? "line-through" : ""}`}>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono text-xs text-slate-500 dark:text-slate-400">{c.credit_code}</span>
+                      <span className="font-mono text-xs text-slate-600 dark:text-slate-300">{c.credit_code}</span>
                       <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[c.status]}`}>
                         {t(STATUS_LABEL[c.status])}
                       </span>
                     </div>
                     <div className="mt-1 font-semibold text-slate-800 dark:text-slate-200">{c.client_name}</div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400">{c.product_name}</div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400">
+                    <div className="text-xs text-slate-600 dark:text-slate-300">{c.product_name}</div>
+                    <div className="text-xs text-slate-600 dark:text-slate-300">
                       {t("viewcredits.expiry")}: {c.expiry_date?.split("T")[0] ?? "—"}
                     </div>
                     <div className="mt-1 font-bold text-slate-800 dark:text-slate-100">{formatPrice(c.amount)}</div>
@@ -201,7 +201,7 @@ export default function ViewCreditsModal({ refreshKey, onClose }: Props) {
                       type="button"
                       onClick={() => handleCancel(c)}
                       disabled={cancellingId === c.id}
-                      className="shrink-0 rounded-xl bg-red-500 hover:bg-red-600 disabled:opacity-50 text-white px-4 py-2 text-sm font-semibold transition-colors"
+                      className="shrink-0 rounded-xl bg-red-600 hover:bg-red-600 disabled:opacity-50 text-white px-4 py-2 text-sm font-semibold transition-colors"
                     >
                       {cancellingId === c.id ? t("viewcredits.cancelling") : t("common.cancel")}
                     </button>
@@ -210,7 +210,7 @@ export default function ViewCreditsModal({ refreshKey, onClose }: Props) {
                     type="button"
                     onClick={() => handlePrint(c)}
                     disabled={printingId === c.id}
-                    className="shrink-0 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white px-4 py-2 text-sm font-semibold transition-colors"
+                    className="shrink-0 rounded-xl bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white px-4 py-2 text-sm font-semibold transition-colors"
                   >
                     {printingId === c.id ? t("viewcredits.printing") : `🖨️ ${t("common.print")}`}
                   </button>

@@ -6,7 +6,8 @@ import { useCurrency } from "../context/CurrencyContext";
 import { useLanguage } from "../context/LanguageContext";
 import { buildLabelsHtml, barcodeToPngDataUrl } from "../utils/labels";
 import { barcodeFormat } from "../utils/barcode";
-import { fetchStoreBranding } from "./creditsShared";
+import { brandingIdentityHtml, brandingIdentityLines, fetchStoreBranding } from "./creditsShared";
+import { printHtml } from "../utils/printHtml";
 import { printLabels } from "../utils/receipt";
 
 type PrintLabelsModalProps = {
@@ -155,7 +156,10 @@ export default function PrintLabelsModal({ isOpen, onClose }: PrintLabelsModalPr
         pdf.setFont("helvetica", "bold");
         pdf.text(storeName, 105, 12, { align: "center" });
         pdf.setFont("helvetica", "normal");
-        startY = 20;
+        pdf.setFontSize(9);
+        const identity = brandingIdentityLines(branding).flatMap((line) => pdf.splitTextToSize(line, 180) as string[]);
+        if (identity.length) pdf.text(identity, 105, 17, { align: "center" });
+        startY = 20 + identity.length * 4;
       }
 
       for (let i = 0; i < selected.length; i++) {
@@ -237,15 +241,10 @@ export default function PrintLabelsModal({ isOpen, onClose }: PrintLabelsModalPr
   const printSelected = async () => {
     const selected = products.filter((p) => p.id != null && selectedIds.has(p.id as number));
     const branding = await fetchStoreBranding();
-    const win = window.open("", "_blank", "width=800,height=600");
-    if (!win) {
-      alert(t("printlabels.popuperror"));
-      return;
-    }
-    win.document.write(buildLabelsHtml(selected, formatPrice, { storeName: branding.storeName }));
-    win.document.close();
-    win.focus();
-    win.print();
+    printHtml(buildLabelsHtml(selected, formatPrice, t("printlabels.title"), {
+      storeName: branding.storeName,
+      identityHtml: brandingIdentityHtml(branding),
+    }));
   };
 
   return (
@@ -259,7 +258,7 @@ export default function PrintLabelsModal({ isOpen, onClose }: PrintLabelsModalPr
             <button
               onClick={onClose}
               type="button"
-              className="text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
+              className="text-slate-600 dark:text-slate-300 hover:text-slate-700 dark:hover:text-slate-300"
             >
               <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -271,7 +270,7 @@ export default function PrintLabelsModal({ isOpen, onClose }: PrintLabelsModalPr
           <div className="px-6 py-3 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center border-b border-slate-200 dark:border-slate-700">
             <div className="relative flex-1">
               <svg
-                className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"
+                className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-600"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -305,11 +304,11 @@ export default function PrintLabelsModal({ isOpen, onClose }: PrintLabelsModalPr
           {/* Product list */}
           <div ref={listRef} className="flex-1 overflow-y-auto px-6 py-3">
             {loading ? (
-              <div className="py-12 text-center text-slate-500 dark:text-slate-400">{t("printlabels.loading")}</div>
+              <div className="py-12 text-center text-slate-600 dark:text-slate-300">{t("printlabels.loading")}</div>
             ) : error ? (
-              <div className="py-6 text-center text-red-600 dark:text-red-400">{error}</div>
+              <div className="py-6 text-center text-red-700 dark:text-red-400">{error}</div>
             ) : filtered.length === 0 ? (
-              <div className="py-12 text-center text-slate-500 dark:text-slate-400">
+              <div className="py-12 text-center text-slate-600 dark:text-slate-300">
                 {searchQuery ? t("printlabels.nomatchsearch") : t("printlabels.noavailable")}
               </div>
             ) : (
@@ -332,7 +331,7 @@ export default function PrintLabelsModal({ isOpen, onClose }: PrintLabelsModalPr
                     >
                       <div className="flex-1 min-w-0">
                         <p className="font-medium text-slate-900 dark:text-white truncate">{p.name}</p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 font-mono truncate">
+                        <p className="text-xs text-slate-600 dark:text-slate-300 font-mono truncate">
                           {p.category} · {p.barcode}
                         </p>
                       </div>
@@ -359,7 +358,7 @@ export default function PrintLabelsModal({ isOpen, onClose }: PrintLabelsModalPr
                         onClick={() => toggle(pid)}
                         className={`shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${
                           isSelected
-                            ? "bg-indigo-600 dark:bg-sky-500 text-white hover:bg-indigo-700 dark:hover:bg-sky-600"
+                            ? "bg-indigo-600 dark:bg-sky-700 text-white hover:bg-indigo-700 dark:hover:bg-sky-800"
                             : "border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
                         }`}
                       >
@@ -374,12 +373,12 @@ export default function PrintLabelsModal({ isOpen, onClose }: PrintLabelsModalPr
 
           {/* Footer */}
           {notice && (
-            <p role="status" className={`px-6 pt-3 text-sm font-medium ${notice.ok ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+            <p role="status" className={`px-6 pt-3 text-sm font-medium ${notice.ok ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}>
               {notice.text}
             </p>
           )}
           <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-700 flex flex-wrap items-center gap-3 justify-end">
-            <label className="mr-auto flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+            <label className="mr-auto flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
               <input type="checkbox" checked={cutEach} onChange={(e) => setCutEach(e.target.checked)} className="accent-indigo-600" />
               {t("printlabels.cuteach")}
             </label>
@@ -401,7 +400,7 @@ export default function PrintLabelsModal({ isOpen, onClose }: PrintLabelsModalPr
               type="button"
               onClick={handlePrintPdf}
               disabled={generatingPdf}
-              className="rounded-lg bg-indigo-600 dark:bg-sky-500 hover:bg-indigo-700 dark:hover:bg-sky-600 px-4 py-2 text-sm font-semibold text-white active:scale-95 transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
+              className="rounded-lg bg-indigo-600 dark:bg-sky-700 hover:bg-indigo-700 dark:hover:bg-sky-800 px-4 py-2 text-sm font-semibold text-white active:scale-95 transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {generatingPdf ? t("printlabels.generating") : t("printlabels.printpdf")}
             </button>
@@ -409,7 +408,7 @@ export default function PrintLabelsModal({ isOpen, onClose }: PrintLabelsModalPr
               type="button"
               onClick={printOnPosPrinter}
               disabled={printing}
-              className="rounded-lg bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-sm font-semibold text-white active:scale-95 transition-transform disabled:opacity-50"
+              className="rounded-lg bg-emerald-700 hover:bg-emerald-800 px-4 py-2 text-sm font-semibold text-white active:scale-95 transition-transform disabled:opacity-50"
             >
               {printing ? t("orders.printing") : `${t("printlabels.printpos")}${labelCount ? ` (${labelCount})` : ""}`}
             </button>
@@ -429,7 +428,7 @@ export default function PrintLabelsModal({ isOpen, onClose }: PrintLabelsModalPr
               <button
                 onClick={() => setPrintPreviewOpen(false)}
                 type="button"
-                className="text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
+                className="text-slate-600 dark:text-slate-300 hover:text-slate-700 dark:hover:text-slate-300"
               >
                 <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -446,7 +445,7 @@ export default function PrintLabelsModal({ isOpen, onClose }: PrintLabelsModalPr
                       key={p.id}
                       className="w-[70mm] rounded-md bg-white border border-black p-3 text-center"
                     >
-                      <div className="text-[9px] uppercase text-slate-500">{p.category}</div>
+                      <div className="text-[9px] uppercase text-slate-600">{p.category}</div>
                       <div className="text-[11px] font-bold text-slate-900 mt-1 max-w-full">{p.name}</div>
                       <div className="my-2 flex justify-center">
                         <BarcodeImage barcode={p.barcode} />
@@ -470,7 +469,7 @@ export default function PrintLabelsModal({ isOpen, onClose }: PrintLabelsModalPr
               <button
                 type="button"
                 onClick={printSelected}
-                className="rounded-lg bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-sm font-semibold text-white active:scale-95 transition-transform inline-flex items-center gap-2"
+                className="rounded-lg bg-emerald-700 hover:bg-emerald-800 px-4 py-2 text-sm font-semibold text-white active:scale-95 transition-transform inline-flex items-center gap-2"
               >
                 <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4" />

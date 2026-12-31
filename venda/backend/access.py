@@ -29,6 +29,7 @@ STAFF = ALL_MANAGERS | {"cashier"}
 
 # No token needed. A valid one is still recognised.
 PUBLIC = {
+    ("GET", "/api/health"),  # lets launch.py see that the app answers
     ("POST", "/api/login"),
     ("GET", "/api/settings"),  # signed-out callers only get the shop name and logo
     ("POST", "/api/payments/webhook/{gateway_name}"),  # checks the provider's own secret

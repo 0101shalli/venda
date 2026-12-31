@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { jsPDF } from "jspdf";
 import { useCurrency } from "../context/CurrencyContext";
 import { useLanguage } from "../context/LanguageContext";
-import { fetchStoreBranding, type StoreBranding } from "../components/creditsShared";
+import { brandingIdentityLines, fetchStoreBranding, type StoreBranding } from "../components/creditsShared";
 import { printReceipt } from "../utils/receipt";
+import { formatDate } from "../utils/locale";
 import { getAuth } from "../services/auth";
 import { firstError, isEmail, isPastDate, isPersonName, isPhone, readImage, shrinkImage } from "../utils/validation";
 
@@ -89,12 +90,12 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 const STATUS_STYLE: Record<string, string> = {
-  pending: "bg-amber-100 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400",
-  paid: "bg-emerald-100 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400",
-  unpaid: "bg-sky-100 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400",
-  missed_installment: "bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400",
-  expired: "bg-red-100 dark:bg-red-950/40 text-red-600 dark:text-red-400",
-  cancelled: "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 line-through",
+  pending: "bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400",
+  paid: "bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400",
+  unpaid: "bg-sky-100 dark:bg-sky-950/40 text-sky-700 dark:text-sky-400",
+  missed_installment: "bg-rose-100 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400",
+  expired: "bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-400",
+  cancelled: "bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 line-through",
 };
 
 const statuses = ["", "unpaid", "paid", "missed_installment", "expired", "cancelled", "pending"];
@@ -168,20 +169,20 @@ function IdCheckNotice({ check }: { check: IdCheck | null }) {
   const { t } = useLanguage();
   if (!check) return null;
   if (check.state === "checking") {
-    return <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{t("idcheck.checking")}</p>;
+    return <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{t("idcheck.checking")}</p>;
   }
   if (check.state !== "ok") {
     return (
-      <p role="alert" className="mt-2 text-xs font-semibold text-rose-600 dark:text-rose-400">
+      <p role="alert" className="mt-2 text-xs font-semibold text-rose-700 dark:text-rose-400">
         ✗ {t(check.state === "failed" ? "idcheck.failed" : `idcheck.${check.code}`)}
       </p>
     );
   }
   return (
     <div className="mt-2 text-xs">
-      <p className="font-semibold text-emerald-600 dark:text-emerald-400">✓ {t("idcheck.valid")}</p>
+      <p className="font-semibold text-emerald-700 dark:text-emerald-400">✓ {t("idcheck.valid")}</p>
       {check.warnings?.map((w) => (
-        <p key={w} className="text-amber-600 dark:text-amber-400">{t(`idcheck.${w}`)}</p>
+        <p key={w} className="text-amber-700 dark:text-amber-400">{t(`idcheck.${w}`)}</p>
       ))}
     </div>
   );
@@ -298,7 +299,7 @@ function AccountFormModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full p-2 bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
+            className="rounded-full p-2 bg-slate-100 dark:bg-slate-800 text-slate-600 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -307,14 +308,14 @@ function AccountFormModal({
         </div>
 
         {error && (
-          <div className="mb-4 rounded-xl bg-red-50 dark:bg-red-950/20 p-3 text-sm text-red-600 dark:text-red-400 border border-red-200 dark:border-red-950">
+          <div className="mb-4 rounded-xl bg-red-50 dark:bg-red-950/20 p-3 text-sm text-red-700 dark:text-red-400 border border-red-200 dark:border-red-950">
             {error}
           </div>
         )}
 
         {!account && (
           <div className="mb-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-dashed border-slate-300 dark:border-slate-600 p-4 text-center">
-            <p className="text-xs text-slate-500 dark:text-slate-400">System-generated barcode</p>
+            <p className="text-xs text-slate-600 dark:text-slate-300">System-generated barcode</p>
             <p className="mt-1 font-mono font-bold text-indigo-600 dark:text-sky-400">Will be generated on save</p>
           </div>
         )}
@@ -443,7 +444,7 @@ function AccountFormModal({
             <button
               type="button"
               onClick={() => frontRef.current?.click()}
-              className="w-full flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-600 px-4 py-4 text-sm text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              className="w-full flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-600 px-4 py-4 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
             >
               {form.id_front_image ? (
                 <img src={form.id_front_image} alt="ID front" className="h-20 object-contain" />
@@ -460,7 +461,7 @@ function AccountFormModal({
             <button
               type="button"
               onClick={() => backRef.current?.click()}
-              className="w-full flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-600 px-4 py-4 text-sm text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              className="w-full flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-600 px-4 py-4 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
             >
               {form.id_back_image ? (
                 <img src={form.id_back_image} alt="ID back" className="h-20 object-contain" />
@@ -491,7 +492,7 @@ function AccountFormModal({
             type="button"
             onClick={handleSave}
             disabled={saving || checking}
-            className="rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white px-6 py-2.5 text-sm font-bold transition-colors"
+            className="rounded-xl bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white px-6 py-2.5 text-sm font-bold transition-colors"
           >
             {saving ? "Saving..." : "Save"}
           </button>
@@ -529,12 +530,12 @@ function BorrowCardsModal({
         <div className="flex items-center justify-between mb-4">
           <div>
             <h3 className="text-xl font-bold text-slate-800 dark:text-slate-100">{t("lending.borrowcards2")}</h3>
-            <p className="text-sm text-slate-500 dark:text-slate-400">{account.full_name} · {account.barcode}</p>
+            <p className="text-sm text-slate-600 dark:text-slate-300">{account.full_name} · {account.barcode}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full p-2 bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
+            className="rounded-full p-2 bg-slate-100 dark:bg-slate-800 text-slate-600 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -543,7 +544,7 @@ function BorrowCardsModal({
         </div>
 
         {cards.length === 0 ? (
-          <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-10 text-center text-slate-500 dark:text-slate-400">
+          <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-10 text-center text-slate-600 dark:text-slate-300">
             {t("lending.nocards")}
           </div>
         ) : (
@@ -555,7 +556,7 @@ function BorrowCardsModal({
               >
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-mono text-xs text-slate-500 dark:text-slate-400">{card.card_code}</span>
+                    <span className="font-mono text-xs text-slate-600 dark:text-slate-300">{card.card_code}</span>
                     <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[card.status]}`}>
 {getStatusLabel(t, card.status)}
                     </span>
@@ -564,17 +565,17 @@ function BorrowCardsModal({
                     </span>
                   </div>
                   <div className="mt-1 font-bold text-slate-800 dark:text-slate-100">{formatPrice(card.total_amount)}</div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                  <div className="text-xs text-slate-600 dark:text-slate-300">
                     Paid {formatPrice(card.amount_paid)} · {card.duration_value} {card.duration_type}
                     {Number(card.total_installments) > 0 ? ` · ${card.paid_installments ?? 0}/${card.total_installments} installments` : ""}
-                    {card.next_installment_date && Number(card.paid_installments ?? 0) < Number(card.total_installments) ? ` · next ${new Date(card.next_installment_date).toLocaleDateString()}` : ""}
-                    {card.end_date ? ` · due ${new Date(card.end_date).toLocaleDateString()}` : ""}
+                    {card.next_installment_date && Number(card.paid_installments ?? 0) < Number(card.total_installments) ? ` · next ${formatDate(card.next_installment_date)}` : ""}
+                    {card.end_date ? ` · due ${formatDate(card.end_date)}` : ""}
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setViewingCard(card)}
-                  className="shrink-0 rounded-xl bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 text-sm font-semibold transition-colors"
+                  className="shrink-0 rounded-xl bg-sky-700 hover:bg-sky-800 text-white px-4 py-2 text-sm font-semibold transition-colors"
                 >
                   {t("lending.viewprint")}
                 </button>
@@ -748,7 +749,7 @@ function CardDetailModal({ cardId, onClose, onChanged }: { cardId: number; onClo
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full p-2 bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
+            className="rounded-full p-2 bg-slate-100 dark:bg-slate-800 text-slate-600 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -765,8 +766,8 @@ function CardDetailModal({ cardId, onClose, onChanged }: { cardId: number; onClo
             {notice && (
               <div className={`mb-3 rounded-xl p-3 text-sm border ${
                 notice.type === "success"
-                  ? "bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-950"
-                  : "bg-rose-50 dark:bg-rose-950/20 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-950"
+                  ? "bg-emerald-50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-950"
+                  : "bg-rose-50 dark:bg-rose-950/20 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-950"
               }`}>
                 {notice.message}
               </div>
@@ -774,64 +775,64 @@ function CardDetailModal({ cardId, onClose, onChanged }: { cardId: number; onClo
 
             <div className="mb-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-4 grid grid-cols-2 gap-3 text-sm">
               <div>
-                <p className="text-xs text-slate-400">{t("lending.cardcode")}</p>
+                <p className="text-xs text-slate-600">{t("lending.cardcode")}</p>
                 <p className="font-mono font-semibold text-slate-800 dark:text-white">{card.card_code}</p>
               </div>
               <div>
-                <p className="text-xs text-slate-400">{t("lending.status")}</p>
+                <p className="text-xs text-slate-600">{t("lending.status")}</p>
                 <span className={`inline-block mt-0.5 rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[card.status]}`}>
                   {getStatusLabel(t, card.status)}
                 </span>
               </div>
               <div>
-                <p className="text-xs text-slate-400">{t("lending.type")}</p>
+                <p className="text-xs text-slate-600">{t("lending.type")}</p>
                 <p className="font-semibold text-slate-800 dark:text-white">
                   {card.borrow_type === "layaway" ? t("lending.layaway") : t("lending.salescredit")}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-slate-400">{t("lending.total")}</p>
+                <p className="text-xs text-slate-600">{t("lending.total")}</p>
                 <p className="font-bold text-slate-800 dark:text-white">{formatPrice(card.total_amount)}
                    {(card.late_fee_applied && !!(card.late_fee || 0)) && (
-                    <span className="ml-1 text-[10px] text-rose-500 dark:text-rose-400">{t("lending.incllatefee")}</span>
+                    <span className="ml-1 text-[10px] text-rose-700 dark:text-rose-400">{t("lending.incllatefee")}</span>
                   )}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-slate-400">{t("lending.amountdue")}</p>
+                <p className="text-xs text-slate-600">{t("lending.amountdue")}</p>
                 <p className="font-bold text-indigo-700 dark:text-sky-400">{formatPrice(Math.max(0, Number(card.total_amount) - Number(card.amount_paid)))}</p>
               </div>
               <div>
-                <p className="text-xs text-slate-400">{t("lending.downpayment")}</p>
+                <p className="text-xs text-slate-600">{t("lending.downpayment")}</p>
                 <p className="font-semibold text-slate-800 dark:text-white">
                   {formatPrice(card.downpayment_amount)}
-                  {card.downpayment_paid ? <span className="ml-1 text-xs text-emerald-600 dark:text-emerald-400">({t("lending.paid")})</span> : null}
+                  {card.downpayment_paid ? <span className="ml-1 text-xs text-emerald-700 dark:text-emerald-400">({t("lending.paid")})</span> : null}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-slate-400">{t("lending.amountpaid2")}</p>
+                <p className="text-xs text-slate-600">{t("lending.amountpaid2")}</p>
                 <p className="font-bold text-slate-800 dark:text-white">{formatPrice(card.amount_paid)}</p>
               </div>
               {Number(card.total_installments) > 0 && (
                 <div>
-                  <p className="text-xs text-slate-400">{t("lending.installments")}</p>
+                  <p className="text-xs text-slate-600">{t("lending.installments")}</p>
                   <p className="font-semibold text-slate-800 dark:text-white">
                     {card.paid_installments} / {card.total_installments} · {formatPrice(card.installment_amount)}
                   </p>
                 </div>
               )}
               <div>
-                <p className="text-xs text-slate-400">{t("lending.nextinstallment")}</p>
-                <p className={`font-semibold ${card.next_installment_date && Number(card.paid_installments ?? 0) < Number(card.total_installments) ? "text-slate-800 dark:text-white" : "text-slate-400"}`}>
+                <p className="text-xs text-slate-600">{t("lending.nextinstallment")}</p>
+                <p className={`font-semibold ${card.next_installment_date && Number(card.paid_installments ?? 0) < Number(card.total_installments) ? "text-slate-800 dark:text-white" : "text-slate-600"}`}>
                   {card.next_installment_date && Number(card.paid_installments ?? 0) < Number(card.total_installments)
-                    ? new Date(card.next_installment_date).toLocaleDateString()
+                    ? formatDate(card.next_installment_date)
                     : "—"}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-slate-400">{t("lending.due")}</p>
+                <p className="text-xs text-slate-600">{t("lending.due")}</p>
                 <p className="font-semibold text-slate-800 dark:text-white">
-                  {card.end_date ? new Date(card.end_date).toLocaleDateString() : "—"}
+                  {card.end_date ? formatDate(card.end_date) : "—"}
                 </p>
               </div>
             </div>
@@ -841,7 +842,7 @@ function CardDetailModal({ cardId, onClose, onChanged }: { cardId: number; onClo
                 <div key={it.id} className="flex items-center justify-between py-3">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-slate-800 dark:text-white">{it.product_name}</p>
-                    <p className="text-xs text-slate-400">{it.quantity} × {formatPrice(it.unit_price)}</p>
+                    <p className="text-xs text-slate-600">{it.quantity} × {formatPrice(it.unit_price)}</p>
                   </div>
                   <span className="font-bold text-slate-800 dark:text-white">{formatPrice(it.subtotal)}</span>
                 </div>
@@ -852,7 +853,7 @@ function CardDetailModal({ cardId, onClose, onChanged }: { cardId: number; onClo
               <div className="mt-4 rounded-2xl border border-slate-200 dark:border-slate-700 p-4">
                 <div className="flex items-center justify-between mb-2">
                   <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">{t("lending.installments")}</p>
-                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                     {card.paid_installments} / {card.total_installments} {t("lending.paid")}
                   </span>
                 </div>
@@ -864,7 +865,7 @@ function CardDetailModal({ cardId, onClose, onChanged }: { cardId: number; onClo
                     }}
                   />
                 </div>
-                <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
                   <span>{t("lending.eachinstallment")} <strong className="text-slate-800 dark:text-white">{formatPrice(card.installment_amount)}</strong></span>
                   <span>{t("lending.balance")} <strong className="text-slate-800 dark:text-white">{formatPrice(Math.max(0, Number(card.total_amount) - Number(card.amount_paid)))}</strong></span>
                 </div>
@@ -875,7 +876,7 @@ function CardDetailModal({ cardId, onClose, onChanged }: { cardId: number; onClo
                         type="button"
                         onClick={payDownpayment}
                         disabled={actionLoading}
-                        className="rounded-xl bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 text-xs font-bold disabled:opacity-50 transition-colors"
+                        className="rounded-xl bg-sky-700 hover:bg-sky-800 text-white px-4 py-2 text-xs font-bold disabled:opacity-50 transition-colors"
                       >
                         {t("lending.paydownpayment")} ({formatPrice(Math.max(0, Number(card.downpayment_amount) - Number(card.amount_paid)))})
                       </button>
@@ -885,7 +886,7 @@ function CardDetailModal({ cardId, onClose, onChanged }: { cardId: number; onClo
                         type="button"
                         onClick={payNextInstallment}
                         disabled={actionLoading}
-                        className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-bold disabled:opacity-50 transition-colors"
+                        className="rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 text-xs font-bold disabled:opacity-50 transition-colors"
                       >
                         {t("lending.paynextinstallment")} ({formatPrice(card.installment_amount)})
                       </button>
@@ -912,7 +913,7 @@ function CardDetailModal({ cardId, onClose, onChanged }: { cardId: number; onClo
                     type="button"
                     onClick={recordPayment}
                     disabled={actionLoading}
-                    className="shrink-0 rounded-xl bg-sky-600 hover:bg-sky-700 text-white px-5 py-2.5 text-sm font-bold disabled:opacity-50 transition-colors"
+                    className="shrink-0 rounded-xl bg-sky-700 hover:bg-sky-800 text-white px-5 py-2.5 text-sm font-bold disabled:opacity-50 transition-colors"
                   >
                     {actionLoading ? "..." : t("lending.pay")}
                   </button>
@@ -952,7 +953,7 @@ function CardDetailModal({ cardId, onClose, onChanged }: { cardId: number; onClo
                   </button>
                 </div>
                 {card.late_fee_applied && !!(card.late_fee || 0) && (
-                  <p className="mt-2 text-xs text-rose-500 dark:text-rose-400">
+                  <p className="mt-2 text-xs text-rose-700 dark:text-rose-400">
                     {t("lending.latefeetext").replace("{amount}", formatPrice(card.late_fee))}
                   </p>
                 )}
@@ -962,8 +963,8 @@ function CardDetailModal({ cardId, onClose, onChanged }: { cardId: number; onClo
             {!disabled && (
               <div className="mt-4 rounded-2xl border border-slate-200 dark:border-slate-700 p-4">
                 <p className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{t("lending.extendborrowcard")}</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mb-2">
-                  {t("lending.currentenddate")} {card.end_date ? new Date(card.end_date).toLocaleDateString() : "—"}
+                <p className="text-xs text-slate-600 dark:text-slate-300 mb-2">
+                  {t("lending.currentenddate")} {card.end_date ? formatDate(card.end_date) : "—"}
                 </p>
                 <div className="flex gap-2">
                   <input
@@ -988,13 +989,13 @@ function CardDetailModal({ cardId, onClose, onChanged }: { cardId: number; onClo
             <button
               type="button"
               onClick={handlePrint}
-              className="mt-5 w-full rounded-xl bg-sky-600 hover:bg-sky-700 text-white py-3 text-sm font-bold transition-colors"
+              className="mt-5 w-full rounded-xl bg-sky-700 hover:bg-sky-800 text-white py-3 text-sm font-bold transition-colors"
             >
               {t("lending.printcard")}
             </button>
           </div>
         ) : (
-          <div className="text-center text-slate-400 py-8">{t("lending.failedload")}</div>
+          <div className="text-center text-slate-600 py-8">{t("lending.failedload")}</div>
         )}
       </div>
     </div>
@@ -1031,9 +1032,9 @@ function VerifyLetterModal({ account, onClose }: { account: LendingAccount; onCl
     .filter((c: any) => c.status !== "paid" && c.status !== "cancelled")
     .reduce((sum: number, c: any) => sum + Math.max(0, Number(c.total_amount) - Number(c.amount_paid)), 0);
 
-  const dateStr = new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
-  const openedDate = fullAccount?.created_at ? new Date(fullAccount.created_at).toLocaleDateString() : "—";
-  const storeName = branding?.storeName || "General Store";
+  const dateStr = formatDate(new Date(), { year: "numeric", month: "long", day: "numeric" });
+  const openedDate = fullAccount?.created_at ? formatDate(fullAccount.created_at) : "—";
+  const storeName = branding?.storeName || t("settings.defaultstore");
   const contactLine = [branding?.storeLocation, branding?.storeContact1, branding?.storeContact2, branding?.storeEmail, branding?.storeWebsite].filter(Boolean).join(" · ");
   const phone = branding?.storeContact1 || branding?.storeContact2 || "";
   const email = branding?.storeEmail || "";
@@ -1101,8 +1102,16 @@ function VerifyLetterModal({ account, onClose }: { account: LendingAccount; onCl
 
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(15);
-      pdf.text(b.storeName || "General Store", pageW / 2, y, { align: "center" });
+      pdf.text(b.storeName, pageW / 2, y, { align: "center" });
       y += 7;
+
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(10);
+      for (const line of brandingIdentityLines(b)) {
+        const wrapped = pdf.splitTextToSize(line, contentW);
+        pdf.text(wrapped, pageW / 2, y - 1, { align: "center" });
+        y += wrapped.length * 4.4;
+      }
 
       if (headerContact) {
         pdf.setFont("helvetica", "normal");
@@ -1167,7 +1176,7 @@ function VerifyLetterModal({ account, onClose }: { account: LendingAccount; onCl
       pdf.setFont("helvetica", "bold");
       pdf.text("______________________", margin, y);
       y += 6;
-      pdf.text(b.storeName || "General Store", margin, y);
+      pdf.text(b.storeName, margin, y);
       y += 8;
 
       pdf.setFont("helvetica", "normal");
@@ -1255,7 +1264,7 @@ function VerifyLetterModal({ account, onClose }: { account: LendingAccount; onCl
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full p-2 bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
+            className="rounded-full p-2 bg-slate-100 dark:bg-slate-800 text-slate-600 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -1277,7 +1286,10 @@ function VerifyLetterModal({ account, onClose }: { account: LendingAccount; onCl
                     <img src={branding.storeLogo} alt="logo" className="max-h-[44px] max-w-[110px] object-contain block mx-auto mb-2" />
                   ) : null}
                   <div className="text-base font-bold text-slate-900">{storeName}</div>
-                  {contactLine ? <div className="mt-1 text-[11px] leading-relaxed text-slate-500">{contactLine}</div> : null}
+                  {branding && brandingIdentityLines(branding).map((line) => (
+                    <div key={line} className="text-[12px] text-slate-700">{line}</div>
+                  ))}
+                  {contactLine ? <div className="mt-1 text-[11px] leading-relaxed text-slate-600">{contactLine}</div> : null}
                 </div>
                 <div className="mt-4 text-right">
                   <strong className="text-[13px]">{t("lending.letterdate")}: {dateStr}</strong>
@@ -1293,7 +1305,7 @@ function VerifyLetterModal({ account, onClose }: { account: LendingAccount; onCl
                 <p className="mt-3 text-[13px] leading-relaxed">{letter.standing}</p>
                 <p className="mt-2 text-[13px] leading-relaxed">{letter.contactDept}</p>
                 <p className="mt-6 text-[13px]">{t("lending.lettersincerely")}</p>
-                <p className="mt-16 border-b border-dashed border-slate-400 pb-1 text-[12px] text-slate-400">{storeName}</p>
+                <p className="mt-16 border-b border-dashed border-slate-400 pb-1 text-[12px] text-slate-600">{storeName}</p>
                 {(fullAccount.id_front_image || fullAccount.id_back_image) && (
                   <div className="mt-5 border-t border-slate-200 pt-3">
                     <h4 className="text-[12px] font-bold uppercase tracking-wide text-slate-900">{t("lending.letteridlabel")}</h4>
@@ -1301,35 +1313,35 @@ function VerifyLetterModal({ account, onClose }: { account: LendingAccount; onCl
                       {fullAccount.id_front_image && (
                         <figure className="flex flex-col items-center gap-1">
                           <img src={fullAccount.id_front_image} alt={t("lending.letteridfront")} className="max-h-36 w-auto rounded border border-slate-300 bg-slate-50 object-contain" />
-                          <figcaption className="text-[10px] text-slate-500">{t("lending.letteridfront")}</figcaption>
+                          <figcaption className="text-[10px] text-slate-600">{t("lending.letteridfront")}</figcaption>
                         </figure>
                       )}
                       {fullAccount.id_back_image && (
                         <figure className="flex flex-col items-center gap-1">
                           <img src={fullAccount.id_back_image} alt={t("lending.letteridback")} className="max-h-36 w-auto rounded border border-slate-300 bg-slate-50 object-contain" />
-                          <figcaption className="text-[10px] text-slate-500">{t("lending.letteridback")}</figcaption>
+                          <figcaption className="text-[10px] text-slate-600">{t("lending.letteridback")}</figcaption>
                         </figure>
                       )}
                     </div>
                   </div>
                 )}
-                <p className="mt-2 text-center text-[9px] text-slate-400">{t("lending.letterfooter")}</p>
+                <p className="mt-2 text-center text-[9px] text-slate-600">{t("lending.letterfooter")}</p>
               </div>
             </div>
 
             {/* Cards summary reference */}
-            <h4 className="mb-2 text-sm font-semibold uppercase tracking-widest text-slate-400 dark:text-slate-500">{t("lending.lettercards")}</h4>
+            <h4 className="mb-2 text-sm font-semibold uppercase tracking-widest text-slate-600 dark:text-slate-300">{t("lending.lettercards")}</h4>
             {(fullAccount.borrow_cards || []).length > 0 ? (
               <div className="overflow-x-auto mb-4">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-slate-700">
-                      <th className="py-2 px-2 text-left text-xs font-semibold text-slate-500">{t("lending.lettercardcode")}</th>
-                      <th className="py-2 px-2 text-left text-xs font-semibold text-slate-500">{t("lending.lettercardtype")}</th>
-                      <th className="py-2 px-2 text-left text-xs font-semibold text-slate-500">{t("lending.lettercardstatus")}</th>
-                      <th className="py-2 px-2 text-right text-xs font-semibold text-slate-500">{t("lending.lettercardtotal")}</th>
-                      <th className="py-2 px-2 text-right text-xs font-semibold text-slate-500">{t("lending.lettercardpaid")}</th>
-                      <th className="py-2 px-2 text-right text-xs font-semibold text-slate-500">{t("lending.lettercarddue")}</th>
+                      <th className="py-2 px-2 text-left text-xs font-semibold text-slate-600">{t("lending.lettercardcode")}</th>
+                      <th className="py-2 px-2 text-left text-xs font-semibold text-slate-600">{t("lending.lettercardtype")}</th>
+                      <th className="py-2 px-2 text-left text-xs font-semibold text-slate-600">{t("lending.lettercardstatus")}</th>
+                      <th className="py-2 px-2 text-right text-xs font-semibold text-slate-600">{t("lending.lettercardtotal")}</th>
+                      <th className="py-2 px-2 text-right text-xs font-semibold text-slate-600">{t("lending.lettercardpaid")}</th>
+                      <th className="py-2 px-2 text-right text-xs font-semibold text-slate-600">{t("lending.lettercarddue")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1344,7 +1356,7 @@ function VerifyLetterModal({ account, onClose }: { account: LendingAccount; onCl
                         </td>
                         <td className="py-2 px-2 text-right">{formatPrice(c.total_amount)}</td>
                         <td className="py-2 px-2 text-right">{formatPrice(c.amount_paid)}</td>
-                        <td className="py-2 px-2 text-right font-bold text-rose-600 dark:text-rose-400">
+                        <td className="py-2 px-2 text-right font-bold text-rose-700 dark:text-rose-400">
                           {formatPrice(Math.max(0, Number(c.total_amount) - Number(c.amount_paid)))}
                         </td>
                       </tr>
@@ -1353,20 +1365,20 @@ function VerifyLetterModal({ account, onClose }: { account: LendingAccount; onCl
                 </table>
               </div>
             ) : (
-              <div className="text-center text-slate-400 py-6">{t("lending.nocards")}</div>
+              <div className="text-center text-slate-600 py-6">{t("lending.nocards")}</div>
             )}
 
             <div className="rounded-2xl bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900 p-4 mb-5 text-center">
-              <p className="text-xs font-semibold uppercase tracking-wider text-rose-500 dark:text-rose-400">{t("lending.letterunsettled")}</p>
-              <p className="mt-1 text-xl font-bold text-rose-600 dark:text-rose-400">{formatPrice(unsettled)}</p>
-              <p className="mt-0.5 text-[11px] text-rose-400 dark:text-rose-500">{t("lending.unsettleddesc")}</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-rose-700 dark:text-rose-400">{t("lending.letterunsettled")}</p>
+              <p className="mt-1 text-xl font-bold text-rose-700 dark:text-rose-400">{formatPrice(unsettled)}</p>
+              <p className="mt-0.5 text-[11px] text-rose-700 dark:text-rose-400">{t("lending.unsettleddesc")}</p>
             </div>
 
             <button
               type="button"
               onClick={handleDownloadPdf}
               disabled={generating}
-              className="w-full rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white py-3 text-sm font-bold transition-colors inline-flex items-center justify-center gap-2"
+              className="w-full rounded-xl bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white py-3 text-sm font-bold transition-colors inline-flex items-center justify-center gap-2"
             >
               {generating ? (
                 <>
@@ -1384,7 +1396,7 @@ function VerifyLetterModal({ account, onClose }: { account: LendingAccount; onCl
             </button>
           </div>
         ) : (
-          <div className="text-center text-slate-400 py-8">{t("lending.failedload")}</div>
+          <div className="text-center text-slate-600 py-8">{t("lending.failedload")}</div>
         )}
       </div>
     </div>
@@ -1463,7 +1475,7 @@ export default function LendingPage() {
 
   const StatTile = ({ label, value, isMoney, className }: { label: string; value: any; isMoney?: boolean; className?: string }) => (
     <div className={`rounded-2xl border p-4 text-center ${className || "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800"}`}>
-      <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{label}</div>
+      <div className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">{label}</div>
       <div className="mt-1 text-lg font-bold text-slate-800 dark:text-white">
         {isMoney ? formatPrice(Number(value) || 0) : value ?? 0}
       </div>
@@ -1472,15 +1484,15 @@ export default function LendingPage() {
 
   return (
     <div className="flex flex-col gap-4 p-1">
-      <div className="rounded-3xl bg-gradient-to-br from-indigo-600 dark:from-sky-500 to-violet-600 dark:to-sky-600 px-6 py-5 text-white shadow-md">
+      <div className="rounded-3xl bg-gradient-to-br from-indigo-600 dark:from-sky-700 to-violet-600 dark:to-sky-700 px-6 py-5 text-white shadow-md">
         <h1 className="text-2xl font-bold tracking-tight">{t("lending.title")}</h1>
-        <p className="mt-0.5 text-sm text-indigo-200 dark:text-sky-200">{t("lending.subtitle")}</p>
+        <p className="mt-0.5 text-sm text-indigo-100 dark:text-sky-100">{t("lending.subtitle")}</p>
       </div>
 
       {stats && (
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
           <div className="md:col-span-3 xl:col-span-6">
-            <h2 className="text-sm font-semibold uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-2">{t("lending.salescredit")}</h2>
+            <h2 className="text-sm font-semibold uppercase tracking-widest text-slate-600 dark:text-slate-300 mb-2">{t("lending.salescredit")}</h2>
           </div>
           <StatTile label={t("lending.amountpaid")} value={stats.sales_credit.amount_paid} isMoney className="bg-emerald-50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900" />
           <StatTile label={t("lending.amountunpaid")} value={stats.sales_credit.amount_unpaid} isMoney className="bg-rose-50 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900" />
@@ -1490,7 +1502,7 @@ export default function LendingPage() {
           <StatTile label={t("lending.pending")} value={stats.sales_credit.pending} className="bg-sky-50 dark:bg-sky-950/20 border-sky-200 dark:border-sky-900" />
 
           <div className="md:col-span-3 xl:col-span-6 mt-2">
-            <h2 className="text-sm font-semibold uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-2">{t("lending.layaway")}</h2>
+            <h2 className="text-sm font-semibold uppercase tracking-widest text-slate-600 dark:text-slate-300 mb-2">{t("lending.layaway")}</h2>
           </div>
           <StatTile label={t("lending.amountpaid")} value={stats.layaway.amount_paid} isMoney className="bg-emerald-50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900" />
           <StatTile label={t("lending.amountunpaid")} value={stats.layaway.amount_unpaid} isMoney className="bg-rose-50 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900" />
@@ -1504,7 +1516,7 @@ export default function LendingPage() {
       <div className="rounded-3xl bg-white dark:bg-slate-900 p-5 shadow-sm border border-slate-200 dark:border-slate-700">
         <div className="flex flex-col gap-3 md:flex-row md:items-center">
           <div className="relative flex-1">
-            <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M16.5 10.5a6 6 0 11-12 0 6 6 0 0112 0z" />
             </svg>
             <input
@@ -1529,7 +1541,7 @@ export default function LendingPage() {
           <button
             type="button"
             onClick={() => setShowCreate(true)}
-            className="rounded-xl bg-sky-600 hover:bg-sky-700 text-white px-5 py-2.5 text-sm font-bold whitespace-nowrap transition-colors"
+            className="rounded-xl bg-sky-700 hover:bg-sky-800 text-white px-5 py-2.5 text-sm font-bold whitespace-nowrap transition-colors"
           >
             + {t("lending.createaccount2")}
           </button>
@@ -1537,7 +1549,7 @@ export default function LendingPage() {
       </div>
 
       <div className="rounded-3xl bg-white dark:bg-slate-900 p-5 shadow-sm border border-slate-200 dark:border-slate-700">
-        <h2 className="mb-4 text-sm font-semibold uppercase tracking-widest text-slate-400 dark:text-slate-500">
+        <h2 className="mb-4 text-sm font-semibold uppercase tracking-widest text-slate-600 dark:text-slate-300">
           {t("lending.borroweraccounts")} ({accounts.length})
         </h2>
 
@@ -1546,7 +1558,7 @@ export default function LendingPage() {
             <div className="h-10 w-10 animate-spin rounded-full border-4 border-slate-200 border-t-sky-500"></div>
           </div>
         ) : accounts.length === 0 ? (
-          <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-10 text-center text-slate-500 dark:text-slate-400">
+          <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-10 text-center text-slate-600 dark:text-slate-300">
             {t("lending.noborrowers")}
           </div>
         ) : (
@@ -1568,17 +1580,17 @@ export default function LendingPage() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <p className="font-bold text-slate-800 dark:text-white">{acc.full_name}</p>
-                      <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                      <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
                         {acc.borrow_cards.length} {acc.borrow_cards.length !== 1 ? t("lending.cards") : t("lending.card")}
                       </span>
                     </div>
-                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
                       {t("lending.govid")}: <span className="font-mono">{acc.government_id_number || "—"}</span>
                     </p>
-                    <p className="text-xs text-slate-400 dark:text-slate-500 font-mono">{t("lending.barcode")}: {acc.barcode}</p>
-                    <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                    <p className="text-xs text-slate-600 dark:text-slate-300 font-mono">{t("lending.barcode")}: {acc.barcode}</p>
+                    <p className="mt-1 text-xs font-semibold text-rose-700 dark:text-rose-400">
                       {t("lending.totalunsettled")}: {formatPrice(unsettled)}
-                      <span className="ml-1 font-normal text-slate-400 dark:text-slate-500">({t("lending.unsettleddesc")})</span>
+                      <span className="ml-1 font-normal text-slate-600 dark:text-slate-300">({t("lending.unsettleddesc")})</span>
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -1599,7 +1611,7 @@ export default function LendingPage() {
                     <button
                       type="button"
                       onClick={() => setViewingCards(acc)}
-                      className="rounded-xl bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 text-sm font-semibold transition-colors"
+                      className="rounded-xl bg-sky-700 hover:bg-sky-800 text-white px-4 py-2 text-sm font-semibold transition-colors"
                     >
                       {t("lending.borrowcards")}
                     </button>
