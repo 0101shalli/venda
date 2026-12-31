@@ -132,7 +132,9 @@ def smoke_test(exe: Path):
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data_dir:
-        env = dict(os.environ, STORE_DB_PATH=data_dir, STORE_API_PORT=str(port), VENDA_NO_WINDOW="1")
+        env = dict(os.environ, STORE_DB_PATH=data_dir, STORE_API_PORT=str(port))
+        if not IS_WINDOWS:  # there the window is tested too
+            env["VENDA_NO_WINDOW"] = "1"
         log = Path(data_dir) / "venda.log"  # used by the Windows program, which has no console
 
         def fail(message):
@@ -177,6 +179,11 @@ def smoke_test(exe: Path):
             with response:
                 if not json.load(response).get("token"):
                     fail("signing in does not work")
+            deadline = time.monotonic() + 60
+            while IS_WINDOWS and "The window shows the app." not in log.read_text(encoding="utf-8", errors="replace"):
+                if time.monotonic() > deadline:
+                    fail("its window stays empty")
+                time.sleep(0.5)
         finally:
             process.terminate()
             process.wait(timeout=30)
@@ -223,7 +230,8 @@ start "" "%~dp0Venda.exe" %*
         "   _internal folder next to it.\n"
         "2. Double-click Venda.exe. For a desktop icon, right-click it and choose\n"
         "   Send to > Desktop (create shortcut).\n\n"
-        "Without the Microsoft Edge WebView2 Runtime, Venda opens in your web browser.\n"
+        "Without the Microsoft Edge WebView2 Runtime, or if the window stays empty for\n"
+        "30 seconds, Venda opens in your web browser.\n"
         "Your data is kept in %APPDATA%\\GeneralStoreIMS, not in this folder. If Venda\n"
         "does not start, the reason is in venda.log there.\n"
     ), newline="\r\n")

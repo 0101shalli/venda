@@ -75,6 +75,7 @@ Defined in `App.tsx:15-19`:
 - `venda/backend/sqlite_patch.py` provides a sqlite3 → pysqlite3 fallback for systems without built-in sqlite3
 - Desktop builds use PyInstaller (`venda/build.py` + `venda/app.spec`), bundling `frontend/dist` as static data. The result is a folder (`dist/Venda`), not a single file. `build.py` tests every package (`smoke_test()`), including `Venda --check` (`app.py:self_check()`): **add a check there for each new package that is imported only when used**
 - The Windows program has no console, so `sys.stdout` is None until `app.py:_prepare_packaged_app()` sends it to `venda.log` in the data folder
+- `app.py:_show_window()` opens the browser instead if the window is still empty after 30 seconds. On Windows `smoke_test()` also checks that the window shows the app
 - Colours: `dark:` classes follow the theme chosen in the app (`darkMode: "class"`). Give each text colour a `dark:` partner and keep a contrast of at least 4.5; `styles.css` has fallbacks for plain slate text
 - The system is "Venda, powered by Shalli" (`components/PoweredBy.tsx`); the shop has its own name and logo. Icons: `frontend/public/*.svg` and `venda/venda.ico`
 - Print pages with `utils/printHtml.ts`, never `window.open()`: the Windows desktop window sends pop-ups to the browser, where they arrive empty

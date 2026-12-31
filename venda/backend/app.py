@@ -5006,6 +5006,10 @@ def _prepare_packaged_app() -> None:
             log = open(os.devnull, "w", encoding="utf-8")
         sys.stdout = sys.stdout or log
         sys.stderr = sys.stderr or log
+        # Created before there was an output; it reports why a window stays empty.
+        for handler in logging.getLogger("pywebview").handlers:
+            if isinstance(handler, logging.StreamHandler) and handler.stream is None:
+                handler.setStream(sys.stderr)
 
 
 def self_check() -> int:
@@ -5123,6 +5127,58 @@ def _free_port(preferred: int) -> int:
     return preferred
 
 
+WINDOW_TIMEOUT = 30  # seconds the window may stay empty before the browser is used
+
+
+def _window_folder() -> str:
+    """Where the window keeps its cache, the language and the sign-in."""
+    folder = os.path.dirname(engine.url.database)
+    if os.name == "nt" and not os.getenv("STORE_DB_PATH") and os.getenv("LOCALAPPDATA"):
+        # Not the roaming folder of the database: that one can be on a network.
+        folder = os.path.join(os.environ["LOCALAPPDATA"], "GeneralStoreIMS")
+    # The address of the database has forward slashes, also on Windows.
+    return os.path.abspath(os.path.join(folder, "window"))
+
+
+def _show_window(url: str) -> bool:
+    """Show the app in its own window until it is closed. False if the window stays empty."""
+    if os.name == "nt":
+        # Faulty graphics drivers leave the window white; the app does not need them.
+        os.environ.setdefault("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--disable-gpu")
+    window = webview.create_window("Venda - Powered by Shalli", url, width=1280, height=800)
+    drawn, failed = threading.Event(), threading.Event()
+
+    def wait_for_page():
+        # Can block for ever when the window hangs, so it has its own thread.
+        while not drawn.is_set() and not window.events.closed.is_set():
+            try:
+                if window.events.loaded.wait(1) and window.evaluate_js(
+                        "!!(document.getElementById('root') || {}).firstElementChild"):
+                    print("The window shows the app.")
+                    drawn.set()
+                    return
+            except Exception as exc:
+                print(f"The window is not ready: {exc}")
+            time.sleep(0.3)
+
+    def watch():
+        if drawn.wait(WINDOW_TIMEOUT) or window.events.closed.is_set():
+            return
+        failed.set()
+        print(f"The window was still empty after {WINDOW_TIMEOUT} seconds. Opening the app in your browser instead.")
+        webbrowser.open(url)
+        try:
+            window.gui.destroy_window(window.uid)  # window.destroy() needs a loaded page
+        except Exception as exc:
+            print(f"The empty window could not be closed: {exc}")
+
+    for task in (wait_for_page, watch):
+        threading.Thread(target=task, daemon=True).start()
+    # Not private: the window must remember the language and the sign-in.
+    webview.start(private_mode=False, storage_path=_window_folder())
+    return not failed.is_set()
+
+
 def start_desktop():
     api_port = int(os.getenv("STORE_API_PORT", "8000"))
     server_thread = None
@@ -5145,16 +5201,17 @@ def start_desktop():
         server_thread.join()
         return
 
+    browser_opened = False
     if _desktop_backend_available():
         try:
-            webview.create_window("Venda - Powered by Shalli", url, width=1280, height=800)
-            # Not private: the window must remember the language and the sign-in.
-            webview.start(private_mode=False, storage_path=os.path.join(os.path.dirname(engine.url.database), "window"))
-            return
+            if _show_window(url):
+                return
+            browser_opened = True
         except Exception as exc:
             print(f"Desktop window unavailable ({exc}). Opening the app in your browser instead.")
 
-    webbrowser.open(url)
+    if not browser_opened:
+        webbrowser.open(url)
     if server_thread is None:
         print(f"Venda is already running at {url}.")
         return
