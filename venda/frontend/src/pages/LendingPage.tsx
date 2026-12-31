@@ -718,6 +718,7 @@ function CardDetailModal({ cardId, onClose, onChanged }: { cardId: number; onClo
     try {
       await printReceipt({
         title: t("lending.borrowcards").toUpperCase(),
+        invoice: card.sale_invoice || undefined,
         info: [
           [t("lending.cardcode"), card.card_code],
           [t("lending.letterfullname"), card.borrower_name || ""],
@@ -734,6 +735,7 @@ function CardDetailModal({ cardId, onClose, onChanged }: { cardId: number; onClo
           [t("lending.amountpaid2"), formatPrice(card.amount_paid)],
         ],
         barcode: card.card_code,
+        footer: t("sales.thankyou"),
       });
       setNotice({ type: "success", message: t("sales.receiptprinted") });
     } catch (err: any) {

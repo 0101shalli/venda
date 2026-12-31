@@ -217,6 +217,7 @@ class BorrowCard(SQLModel, table=True):
     start_date: Optional[datetime] = None
     end_date: Optional[datetime] = None
     payment_schedule: Optional[str] = None
+    sale_invoice: Optional[str] = None  # the sale recorded once fully paid
     created_by: Optional[int] = Field(default=None, foreign_key="user.id")
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)

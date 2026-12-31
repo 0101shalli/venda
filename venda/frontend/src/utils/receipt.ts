@@ -1,11 +1,15 @@
 export type Receipt = {
   title?: string;
+  /** Printed first, and as a QR code. */
+  invoice?: string;
   info?: [string, string][];
   items?: { name: string; detail: string; total: string }[];
   /** The first total is printed larger. */
   totals?: [string, string][];
   barcode?: string;
   footer?: string;
+  /** False leaves out the footer text of Settings. */
+  store_footer?: boolean;
 };
 
 async function sendToPrinter(url: string, body: unknown): Promise<void> {

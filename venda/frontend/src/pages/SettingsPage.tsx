@@ -118,6 +118,7 @@ export default function SettingsPage() {
   const [storeName, setStoreName] = useState("");
   const [storeDescription, setStoreDescription] = useState("");
   const [storeIdNumber, setStoreIdNumber] = useState("");
+  const [storeFooterText, setStoreFooterText] = useState("");
   const [storeLogo, setStoreLogo] = useState("");
   const [storeContact1, setStoreContact1] = useState("");
   const [storeContact2, setStoreContact2] = useState("");
@@ -183,6 +184,7 @@ export default function SettingsPage() {
         setStoreName(data.store_name || "");
         setStoreDescription(data.store_description || "");
         setStoreIdNumber(data.store_id_number || "");
+        setStoreFooterText(data.store_footer_text || "");
         setStoreLogo(data.store_logo || "");
         setStoreContact1(data.store_contact1 || "");
         setStoreContact2(data.store_contact2 || "");
@@ -969,6 +971,18 @@ export default function SettingsPage() {
                 />
               </div>
               <div>
+                <label htmlFor="storefootertext" className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">{t("settings.footertext")}</label>
+                <textarea
+                  id="storefootertext"
+                  rows={3}
+                  maxLength={300}
+                  value={storeFooterText}
+                  onChange={(e) => setStoreFooterText(e.target.value)}
+                  className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none"
+                />
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">{t("settings.footertext.desc")}</p>
+              </div>
+              <div>
                 <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">{t("settings.contactinfo")}</label>
                 <p className="mb-2 text-xs text-slate-600 dark:text-slate-300">{t("settings.contactinfo.desc")}</p>
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -1093,7 +1107,7 @@ export default function SettingsPage() {
                     const res = await fetch("/api/settings", {
                       method: "PUT",
                       headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ store_name: storeName, store_description: storeDescription, store_id_number: storeIdNumber, store_logo: storeLogo, store_contact1: storeContact1, store_contact2: storeContact2, store_email: storeEmail, store_website: storeWebsite, store_location: storeLocation }),
+                      body: JSON.stringify({ store_name: storeName, store_description: storeDescription, store_id_number: storeIdNumber, store_footer_text: storeFooterText, store_logo: storeLogo, store_contact1: storeContact1, store_contact2: storeContact2, store_email: storeEmail, store_website: storeWebsite, store_location: storeLocation }),
                     });
                     if (!res.ok) {
                       const data = await res.json().catch(() => ({}));

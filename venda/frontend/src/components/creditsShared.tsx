@@ -17,6 +17,7 @@ export type StoreCredit = {
   product_barcode: string;
   product_name: string;
   sale_id: number | null;
+  sale_invoice?: string | null;
   sale_item_id?: number | null;
   quantity: number;
   unit_price: number;
@@ -159,10 +160,12 @@ export async function printCreditCard(credit: StoreCredit, amountText: string): 
   try {
     await printReceipt({
       title: t("credits.title"),
+      invoice: credit.sale_invoice || undefined,
       info,
       totals: [[t("credits.value"), amountText]],
       barcode: credit.credit_code,
       footer: t("credits.present"),
+      store_footer: false, // "not returnable" would contradict a store credit
     });
     return { success: true, message: t("sales.receiptprinted") };
   } catch (err: any) {

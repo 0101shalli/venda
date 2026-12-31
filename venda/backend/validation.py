@@ -30,6 +30,14 @@ def clean_line(value, limit: int, label: str) -> str:
     return text
 
 
+def clean_lines(value, limit: int, label: str) -> str:
+    """Several lines of free text, without empty ones."""
+    text = "\n".join(line for line in (" ".join(l.split()) for l in clean_text(value).splitlines()) if line)
+    if len(text) > limit:
+        _fail(f"{label} is too long ({limit} characters at most)")
+    return text
+
+
 def clean_email(value, label: str = "Email") -> str:
     text = clean_text(value)
     if text and (len(text) > 254 or ".." in text or not _EMAIL_RE.fullmatch(text)):
