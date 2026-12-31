@@ -4992,6 +4992,10 @@ def _prepare_packaged_app() -> None:
         os.environ["LD_LIBRARY_PATH"] = original
     else:
         os.environ.pop("LD_LIBRARY_PATH", None)
+    # Written at once, so that nothing is lost when the program is ended.
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None:
+            stream.reconfigure(line_buffering=True)
     # The Windows program has no console: without an output, logging fails and
     # the server cannot start. Keep the messages in the data folder instead.
     if sys.stdout is None or sys.stderr is None:

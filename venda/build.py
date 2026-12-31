@@ -135,17 +135,22 @@ def smoke_test(exe: Path):
         env = dict(os.environ, STORE_DB_PATH=data_dir, STORE_API_PORT=str(port))
         if not IS_WINDOWS:  # there the window is tested too
             env["VENDA_NO_WINDOW"] = "1"
-        log = Path(data_dir) / "venda.log"  # used by the Windows program, which has no console
+        # The Windows program has no console. It writes to venda.log, unless it
+        # is given an output as here.
+        output = Path(data_dir) / "output.txt"
+        logs = (output, Path(data_dir) / "venda.log")
+
+        def messages():
+            return "".join(path.read_text(encoding="utf-8", errors="replace") for path in logs if path.exists())
 
         def fail(message):
-            details = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
-            raise RuntimeError(f"The packaged app does not work: {message}\n{details}")
+            raise RuntimeError(f"The packaged app does not work: {message}\n{messages()}")
 
         print("Testing the package...")
-        if subprocess.run([str(exe), "--check"], env=env, timeout=300).returncode != 0:
-            fail("a part of it is missing")
-
-        process = subprocess.Popen([str(exe)], env=env)
+        with open(output, "ab") as out:
+            if subprocess.run([str(exe), "--check"], env=env, timeout=300, stdout=out, stderr=out).returncode != 0:
+                fail("a part of it is missing")
+            process = subprocess.Popen([str(exe)], env=env, stdout=out, stderr=out)
         try:
             url = f"http://127.0.0.1:{port}"
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -180,13 +185,14 @@ def smoke_test(exe: Path):
                 if not json.load(response).get("token"):
                     fail("signing in does not work")
             deadline = time.monotonic() + 60
-            while IS_WINDOWS and "The window shows the app." not in log.read_text(encoding="utf-8", errors="replace"):
+            while IS_WINDOWS and "The window shows the app." not in messages():
                 if time.monotonic() > deadline:
                     fail("its window stays empty")
                 time.sleep(0.5)
         finally:
             process.terminate()
             process.wait(timeout=30)
+        print(messages())
     print("The package works.")
 
 
